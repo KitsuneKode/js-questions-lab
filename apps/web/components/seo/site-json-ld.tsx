@@ -1,6 +1,15 @@
 import { getBaseUrl } from '@/lib/seo/config';
 import { siteConfig } from '@/lib/site-config';
 
+const PRODUCT_KEYWORDS = [
+  'JavaScript interview practice',
+  'JavaScript interview questions',
+  'JavaScript practice',
+  'frontend interview preparation',
+  'event loop visualization',
+  'runnable JavaScript snippets',
+] as const;
+
 /**
  * Safely stringify JSON-LD data by replacing `<` with its unicode equivalent.
  * This prevents XSS injection attacks where malicious content could include
@@ -31,6 +40,7 @@ export function SiteJsonLd() {
     alternateName: siteConfig.shortName,
     url: baseUrl,
     description: siteConfig.description,
+    keywords: PRODUCT_KEYWORDS.join(', '),
     publisher: {
       '@type': 'Person',
       name: siteConfig.creator.name,
@@ -55,6 +65,7 @@ export function SiteJsonLd() {
     name: siteConfig.name,
     url: baseUrl,
     description: 'Free JavaScript interview preparation platform',
+    knowsAbout: [...PRODUCT_KEYWORDS],
     sameAs: [siteConfig.repoUrl, siteConfig.creator.xUrl, siteConfig.creator.githubUrl],
     founder: {
       '@type': 'Person',
@@ -70,7 +81,7 @@ export function SiteJsonLd() {
     '@id': `${baseUrl}/#course`,
     name: 'JavaScript Interview Preparation',
     description:
-      '156+ JavaScript questions with detailed explanations, runnable code snippets, and event loop visualization for interview preparation.',
+      '155+ JavaScript questions with detailed explanations, runnable code snippets, and event loop visualization for interview preparation.',
     provider: {
       '@id': `${baseUrl}/#organization`,
     },
@@ -80,6 +91,13 @@ export function SiteJsonLd() {
       courseWorkload: 'PT10H',
     },
     educationalLevel: 'Intermediate',
+    keywords: PRODUCT_KEYWORDS.join(', '),
+    offers: {
+      '@type': 'Offer',
+      price: 0,
+      priceCurrency: 'USD',
+      category: 'Free',
+    },
     about: [
       { '@type': 'Thing', name: 'JavaScript' },
       { '@type': 'Thing', name: 'Interview Preparation' },

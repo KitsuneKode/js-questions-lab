@@ -66,6 +66,9 @@ export async function generateMetadata({ params }: QuestionDetailPageProps): Pro
     alternates: {
       canonical: canonicalUrl,
       languages: alternateLanguages,
+      types: {
+        'text/markdown': `${canonicalUrl}.md`,
+      },
     },
     openGraph: {
       title: question.title,

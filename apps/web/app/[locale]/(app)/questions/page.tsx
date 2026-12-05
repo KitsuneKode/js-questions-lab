@@ -32,6 +32,9 @@ export async function generateMetadata({
     alternates: {
       canonical: canonicalUrl,
       languages: alternateLanguages,
+      types: {
+        'text/markdown': `${canonicalUrl}.md`,
+      },
     },
     openGraph: {
       title: `${t('title')} | ${siteConfig.name}`,

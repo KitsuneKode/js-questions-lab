@@ -141,6 +141,12 @@
       "patternsTitle": "Mais de 30 padrões de React",
       "patternsSubtitle": "Do javascript-react-patterns da Lydia Hallie, transformados em desafios interativos.",
       "patternsMore": "+20 a mais"
+    },
+    "noscript": {
+      "overview": "JS Questions Lab é uma biblioteca gratuita e de código aberto para prática de entrevistas de JavaScript, com {questions} perguntas, {runnable} trechos executáveis e {tagCount} áreas de tópicos. Ela é baseada nas perguntas originais de Lydia Hallie e adiciona prática com resposta prévia, explicações detalhadas, execução isolada de trechos, revisão do event loop e acompanhamento de progresso.",
+      "topicsAndFeatured": "Os principais tópicos incluem {topics}. Os pontos de partida em destaque incluem {featured}.",
+      "librarySuffix": "para ler cada pergunta, resposta e explicação.",
+      "runnerNote": "O executor interativo requer JavaScript, mas o índice da biblioteca de prática e as explicações das perguntas continuam legíveis sem ele."
     }
   },
   "dashboard": {

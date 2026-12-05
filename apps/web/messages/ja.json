@@ -141,6 +141,12 @@
       "patternsTitle": "30種類以上の React パターン",
       "patternsSubtitle": "Lydia Hallie の javascript-react-patterns を、インタラクティブなチャレンジに落とし込みました。",
       "patternsMore": "+20 以上"
+    },
+    "noscript": {
+      "overview": "JS Questions Labは、{questions}問の問題、{runnable}個の実行可能なスニペット、{tagCount}のトピック領域を備えた無料のオープンソースJavaScript面接練習ライブラリです。Lydia Hallieのオリジナル問題を基に、回答を先に決める練習、詳細な解説、分離されたスニペット実行、イベントループの復習、進捗追跡を追加しています。",
+      "topicsAndFeatured": "主なトピックには{topics}が含まれます。おすすめの開始地点には{featured}があります。",
+      "librarySuffix": "ですべての問題、回答、解説を読めます。",
+      "runnerNote": "インタラクティブランナーにはJavaScriptが必要ですが、練習ライブラリの索引と問題の解説はJavaScriptなしでも読めます。"
     }
   },
   "dashboard": {
