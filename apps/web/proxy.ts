@@ -13,7 +13,7 @@ import {
   supportsMarkdownRepresentation,
 } from '@/lib/agent/paths';
 import { routing } from './i18n/routing';
-import { isValidClerkKey } from './lib/auth/clerk-key';
+import { isClerkEnabled } from './lib/auth/clerk-key';
 
 const handleI18nRouting = createIntlMiddleware(routing);
 
@@ -148,7 +148,7 @@ function routeRequest(request: NextRequest) {
   return isDocumentRequest(request) ? addAgentDiscoveryHeaders(response) : response;
 }
 
-export const proxy = isValidClerkKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
+export const proxy = isClerkEnabled()
   ? clerkMiddleware(async (auth, request) => {
       if (isProtectedRoute(request)) await auth.protect();
       return routeRequest(request);

@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { createContext, createElement, useContext } from 'react';
-import { isValidClerkKey } from './auth/clerk-key';
+import { isClerkEnabled } from '@/lib/auth/clerk-key';
+
+export { isValidClerkKey } from '@/lib/auth/clerk-key';
 
 export interface SafeAuthState {
   isLoaded: boolean;
@@ -10,9 +12,7 @@ export interface SafeAuthState {
   userId: string | null;
 }
 
-export { isValidClerkKey };
-
-export const clerkEnabled = isValidClerkKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+export const clerkEnabled = isClerkEnabled();
 
 // Fail fast on the server if the publishable key is valid but the secret key is missing or is a placeholder.
 // This prevents Next.js SSR and 'next build' from breaking mysteriously with "Missing secretKey"

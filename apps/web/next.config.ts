@@ -1,7 +1,16 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
-import { assertCurrentDomains } from './lib/auth/clerk-key';
+import { assertClerkKeySafeForEnvironment } from './lib/auth/clerk-key';
+import { assertCurrentDomains } from './lib/auth/deployment-domains';
+
+if (process.env.VERCEL_ENV === 'production') {
+  assertClerkKeySafeForEnvironment(
+    'production',
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    'false',
+  );
+}
 
 assertCurrentDomains(
   process.env.NEXT_PUBLIC_SITE_URL,

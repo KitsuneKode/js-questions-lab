@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assertCurrentDomains } from '@/lib/auth/clerk-key';
+import { assertClerkKeySafeForEnvironment } from '@/lib/auth/clerk-key';
+import { assertCurrentDomains } from '@/lib/auth/deployment-domains';
 import { siteConfig } from '@/lib/site-config';
 
 function publishableKey(host: string) {
@@ -7,6 +8,11 @@ function publishableKey(host: string) {
 }
 
 describe('deployment domains', () => {
+  it('rejects placeholder credentials for production deployments', () => {
+    expect(() =>
+      assertClerkKeySafeForEnvironment('production', 'pk_test_placeholder', 'false'),
+    ).toThrow(/NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY/);
+  });
   it('rejects a retired frontend API even with a current canonical URL', () => {
     expect(() =>
       assertCurrentDomains(siteConfig.url, publishableKey('clerk.jsquestionslab.kitsunelabs.xyz')),
