@@ -19,14 +19,14 @@ import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/i18n/config';
  * Two candidate roots: running from within apps/web (dev/build) or from repo
  * root (e.g. tests). Probes both and returns the first that contains the file.
  */
-const DATA_ROOTS = [
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), 'content', 'generated'),
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), '..', '..', 'content', 'generated'),
+const CONTENT_ROOTS = [
+  path.resolve(/* turbopackIgnore: true */ process.cwd(), 'content'),
+  path.resolve(/* turbopackIgnore: true */ process.cwd(), '..', '..', 'content'),
 ];
 
 function resolveGeneratedFile(relativePath: string): string | null {
-  for (const root of DATA_ROOTS) {
-    const candidate = path.join(root, relativePath);
+  for (const root of CONTENT_ROOTS) {
+    const candidate = path.join(root, 'generated', relativePath);
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
@@ -95,8 +95,8 @@ function toQuestionDiscoveryItem(question: QuestionRecord): QuestionDiscoveryIte
  */
 const getResourcesMap = cache((): Record<string, QuestionResource[]> => {
   // Resolve from repo root, not generated/ subdir
-  for (const root of DATA_ROOTS.map((r) => path.resolve(r, '..', '..'))) {
-    const candidate = path.join(root, 'content', 'resources.json');
+  for (const root of CONTENT_ROOTS) {
+    const candidate = path.join(root, 'resources.json');
     if (fs.existsSync(candidate)) {
       return JSON.parse(fs.readFileSync(candidate, 'utf8')) as Record<string, QuestionResource[]>;
     }

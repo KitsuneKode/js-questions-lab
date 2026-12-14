@@ -17,19 +17,6 @@ const SECTION_MAP: Record<string, ReleaseChangeType> = {
   'breaking changes': 'changed',
 };
 
-const REPO_ROOTS = [
-  path.resolve(/* turbopackIgnore: true */ process.cwd()),
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), '..', '..'),
-];
-
-function resolveRepoFile(relativePath: string): string | null {
-  for (const root of REPO_ROOTS) {
-    const candidate = path.join(root, relativePath);
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
 function normalizeSection(heading: string): ReleaseChangeType | null {
   const key = heading.trim().toLowerCase();
   return SECTION_MAP[key] ?? null;
@@ -112,15 +99,19 @@ export function parseChangelog(markdown: string, repoUrl?: string): Release[] {
 }
 
 export function readChangelogFile(repoUrl?: string): Release[] {
-  const changelogPath = resolveRepoFile('CHANGELOG.md');
-  if (!changelogPath) return [];
+  const changelogPath = fs.existsSync(path.resolve(process.cwd(), 'CHANGELOG.md'))
+    ? path.resolve(process.cwd(), 'CHANGELOG.md')
+    : path.resolve(process.cwd(), '../..', 'CHANGELOG.md');
+  if (!fs.existsSync(changelogPath)) return [];
   const markdown = fs.readFileSync(changelogPath, 'utf8');
   return parseChangelog(markdown, repoUrl);
 }
 
 export function readAppVersion(): string {
-  const manifestPath = resolveRepoFile('.release-please-manifest.json');
-  if (manifestPath) {
+  const manifestPath = fs.existsSync(path.resolve(process.cwd(), '.release-please-manifest.json'))
+    ? path.resolve(process.cwd(), '.release-please-manifest.json')
+    : path.resolve(process.cwd(), '../..', '.release-please-manifest.json');
+  if (fs.existsSync(manifestPath)) {
     try {
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, string>;
       if (manifest['.']) return manifest['.'];
@@ -129,8 +120,10 @@ export function readAppVersion(): string {
     }
   }
 
-  const packagePath = resolveRepoFile('package.json');
-  if (packagePath) {
+  const packagePath = fs.existsSync(path.resolve(process.cwd(), 'package.json'))
+    ? path.resolve(process.cwd(), 'package.json')
+    : path.resolve(process.cwd(), '../..', 'package.json');
+  if (fs.existsSync(packagePath)) {
     try {
       const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8')) as { version?: string };
       if (pkg.version) return pkg.version;

@@ -13,6 +13,7 @@ import {
   supportsMarkdownRepresentation,
 } from '@/lib/agent/paths';
 import { routing } from './i18n/routing';
+import { isValidClerkKey } from './lib/auth/clerk-key';
 
 const handleI18nRouting = createIntlMiddleware(routing);
 
@@ -24,7 +25,7 @@ const LLMS_DESCRIBEDBY_LINK = '</llms.txt>; rel="describedby"';
 
 function isMachineReadablePath(pathname: string): boolean {
   return (
-    pathname.startsWith('/api/') ||
+    /^\/(api|trpc)(\/|$)/.test(pathname) ||
     pathname === '/llms.txt' ||
     pathname === '/llms-full.txt' ||
     pathname === '/robots.txt' ||
@@ -133,15 +134,11 @@ function addAgentDiscoveryHeaders(response: NextResponse): NextResponse {
   return response;
 }
 
-export const proxy = clerkMiddleware(async (auth, request: NextRequest) => {
+function routeRequest(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   if (isMachineReadablePath(pathname)) {
     return NextResponse.next();
-  }
-
-  if (isProtectedRoute(request)) {
-    await auth.protect();
   }
 
   const negotiated = negotiateAgentMarkdown(request);
@@ -149,7 +146,17 @@ export const proxy = clerkMiddleware(async (auth, request: NextRequest) => {
 
   const response = handleI18nRouting(request);
   return isDocumentRequest(request) ? addAgentDiscoveryHeaders(response) : response;
-});
+}
+
+export const proxy = isValidClerkKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
+  ? clerkMiddleware(async (auth, request) => {
+      if (isProtectedRoute(request)) await auth.protect();
+      return routeRequest(request);
+    })
+  : (request: NextRequest) => {
+      if (isProtectedRoute(request)) return new NextResponse(null, { status: 404 });
+      return routeRequest(request);
+    };
 
 export const config = {
   matcher: [

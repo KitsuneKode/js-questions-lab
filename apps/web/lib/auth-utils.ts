@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { createContext, createElement, useContext } from 'react';
+import { isValidClerkKey } from './auth/clerk-key';
 
 export interface SafeAuthState {
   isLoaded: boolean;
@@ -9,12 +10,7 @@ export interface SafeAuthState {
   userId: string | null;
 }
 
-export function isValidClerkKey(key?: string): boolean {
-  if (!key) return false;
-  return (
-    key.startsWith('pk_') && !key.includes('REPLACE') && !key.toLowerCase().includes('placeholder')
-  );
-}
+export { isValidClerkKey };
 
 export const clerkEnabled = isValidClerkKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
