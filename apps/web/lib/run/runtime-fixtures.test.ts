@@ -187,6 +187,52 @@ async function executeSnippetInWorker(
 
 const fixtures: RuntimeFixture[] = [
   {
+    name: 'matches identical timer labels by registration even when the last timer fires first',
+    enableTracing: true,
+    code: "setTimeout(() => console.log('slow'), 45); setTimeout(() => console.log('fast'), 0);",
+    expectedLogs: ['fast', 'slow'],
+    assert(result) {
+      const steps = buildEnhancedReplaySteps(result.enhancedTimeline);
+      const starts = steps.filter(({ event }) => event.kind === 'macro' && event.phase === 'start');
+      expect(starts.map(({ snapshot }) => snapshot.taskQueue[0]?.delay)).toEqual([0, 45]);
+      expect(starts[0].snapshot.webApis.map((timer) => timer.delay)).toEqual([45]);
+      const timers = result.timeline.filter((event) => event.kind === 'macro');
+      const [slow, fast] = timers;
+      expect(timers.map((event) => event.taskId)).toEqual([
+        slow.id,
+        fast.id,
+        fast.id,
+        fast.id,
+        slow.id,
+        slow.id,
+      ]);
+    },
+  },
+  {
+    name: 'removes cancelled callbacks and tracks each interval tick independently',
+    enableTracing: true,
+    code: `
+      clearInterval(setTimeout(() => console.log('bad'), 30));
+      clearTimeout(setInterval(() => console.log('bad'), 30));
+      cancelAnimationFrame(requestAnimationFrame(() => console.log('bad')));
+      let n = 0;
+      const timer = setInterval(() => { console.log(++n); if (n === 2) clearInterval(timer); }, 2);
+    `,
+    expectedLogs: ['1', '2'],
+    assert(result) {
+      const steps = buildEnhancedReplaySteps(result.enhancedTimeline);
+      const cancelled = steps.filter(({ event }) => event.phase === 'cancel');
+      expect(cancelled.map(({ snapshot }) => snapshot.webApis.length)).toEqual([0, 0, 0]);
+      const ticks = steps.filter(({ event }) => event.kind === 'macro' && event.phase === 'start');
+      expect(new Set(ticks.map(({ event }) => event.taskId)).size).toBe(2);
+      expect(ticks.map(({ snapshot }) => snapshot.callStack.at(-1)?.kind)).toEqual([
+        'macro',
+        'macro',
+      ]);
+      expect(steps.at(-1)?.snapshot).toMatchObject({ callStack: [], webApis: [], taskQueue: [] });
+    },
+  },
+  {
     name: 'unwinds every recursive call frame independently',
     code: 'function recur(n) { if (n) recur(n - 1); } recur(2);',
     enableTracing: true,

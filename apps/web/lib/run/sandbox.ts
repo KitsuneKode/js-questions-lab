@@ -37,17 +37,19 @@ const USER_WRAPPER_LINE_OFFSET = 1;
 
 const workerTransportTimelineEventSchema = z.object({
   id: z.number().int(),
+  taskId: z.number().int().positive().optional(),
   at: z.number(),
   kind: z.enum(['sync', 'macro', 'micro', 'output', 'raf']),
-  phase: z.enum(['enqueue', 'start', 'end', 'instant']),
+  phase: z.enum(['enqueue', 'cancel', 'start', 'end', 'instant']),
   label: z.string(),
 });
 
 const workerTransportEnhancedTimelineEventSchema = z.object({
   id: z.number().int(),
+  taskId: z.number().int().positive().optional(),
   at: z.number(),
   kind: z.enum(['sync', 'macro', 'micro', 'output', 'scope', 'raf']),
-  phase: z.enum(['enqueue', 'start', 'end', 'instant', 'enter', 'exit']),
+  phase: z.enum(['enqueue', 'cancel', 'start', 'end', 'instant', 'enter', 'exit']),
   label: z.string(),
   loc: z
     .object({

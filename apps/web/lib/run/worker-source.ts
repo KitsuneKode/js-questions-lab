@@ -203,10 +203,10 @@ runnerScope.addEventListener('message', async (event) => {
   let groupDepth = 0;
 
   // Interval/RAF tracking
-  const activeTimeouts = new Set();
-  const activeIntervals = new Set();
+  const activeTimeouts = new Map();
+  const activeIntervals = new Map();
   const intervalIterations = new Map();
-  const activeRAFs = new Set();
+  const activeRAFs = new Map();
   let rafId = 0;
   let rafIterations = 0;
 
@@ -406,13 +406,13 @@ runnerScope.addEventListener('message', async (event) => {
     Promise.prototype.catch = originalCatch;
     Promise.prototype.finally = originalFinally;
 
-    for (const timeoutId of activeTimeouts) {
+    for (const timeoutId of activeTimeouts.keys()) {
       originalClearTimeout(timeoutId);
     }
     activeTimeouts.clear();
 
     // Clean up active intervals
-    for (const intervalId of activeIntervals) {
+    for (const intervalId of activeIntervals.keys()) {
       originalClearInterval(intervalId);
     }
     activeIntervals.clear();
@@ -439,10 +439,16 @@ runnerScope.addEventListener('message', async (event) => {
   };
 
   // ============= Timeline =============
-  const pushTimeline = (kind, phase, label, extra = {}) => {
-    const event = { id: ++eventId, at: performance.now(), kind, phase, label };
+  const pushTimeline = (kind, phase, label, extra = {}, taskId) => {
+    const event = { id: ++eventId, at: performance.now(), kind, phase, label, taskId };
     post({ type: 'timeline', event });
     if (enableTracing) post({ type: 'enhanced-timeline', event: { ...event, ...extra } });
+  };
+
+  const enqueueTask = (kind, label, extra) => {
+    const taskId = eventId + 1;
+    pushTimeline(kind, 'enqueue', label, extra, taskId);
+    return phase => pushTimeline(kind, phase, label, undefined, taskId);
   };
 
   // ============= Console Proxy =============
@@ -556,14 +562,14 @@ runnerScope.addEventListener('message', async (event) => {
   // ============= setTimeout =============
   runnerScope.setTimeout = (fn, delay = 0, ...args) => {
     const delayNum = Number(delay) || 0;
-    pushTimeline('macro', 'enqueue', 'setTimeout', {
+    const task = enqueueTask('macro', 'setTimeout', {
       apiMeta: { type: 'timer', delay: delayNum }
     });
     markAsyncStart();
 
     const timeoutId = originalSetTimeout(() => {
       activeTimeouts.delete(timeoutId);
-      pushTimeline('macro', 'start', 'setTimeout');
+      task('start');
       try {
         if (typeof fn === 'function') {
           fn(...args);
@@ -577,29 +583,37 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('macro', 'end', 'setTimeout');
+        task('end');
         markAsyncEnd();
       }
     }, delayNum);
 
-    activeTimeouts.add(timeoutId);
+    activeTimeouts.set(timeoutId, task);
     return timeoutId;
   };
   if (scopeProto) scopeProto.setTimeout = runnerScope.setTimeout;
 
-  runnerScope.clearTimeout = (id) => {
+  const clearTimer = (id) => {
     if (activeTimeouts.has(id)) {
+      activeTimeouts.get(id)('cancel');
       activeTimeouts.delete(id);
+      originalClearTimeout(id);
+      markAsyncEnd();
+    } else if (activeIntervals.has(id)) {
+      activeIntervals.get(id)?.('cancel');
+      activeIntervals.delete(id);
+      intervalIterations.delete(id);
+      originalClearInterval(id);
       markAsyncEnd();
     }
-    return originalClearTimeout(id);
   };
+  runnerScope.clearTimeout = clearTimer;
   if (scopeProto) scopeProto.clearTimeout = runnerScope.clearTimeout;
 
   // ============= setInterval =============
   runnerScope.setInterval = (fn, delay = 0, ...args) => {
     const delayNum = Number(delay) || 0;
-    pushTimeline('macro', 'enqueue', 'setInterval', {
+    const scheduleTick = () => enqueueTask('macro', 'setInterval', {
       apiMeta: { type: 'timer', delay: delayNum }
     });
     markAsyncStart();
@@ -610,14 +624,13 @@ runnerScope.addEventListener('message', async (event) => {
 
       if (currentCount > MAX_INTERVAL_ITERATIONS) {
         console.warn('[Sandbox] setInterval reached maximum iterations (' + MAX_INTERVAL_ITERATIONS + ') and was automatically cleared.');
-        originalClearInterval(intervalId);
-        activeIntervals.delete(intervalId);
-        intervalIterations.delete(intervalId);
-        markAsyncEnd();
+        clearTimer(intervalId);
         return;
       }
 
-      pushTimeline('macro', 'start', 'setInterval');
+      const tick = activeIntervals.get(intervalId);
+      activeIntervals.set(intervalId, null);
+      tick('start');
       try {
         if (typeof fn === 'function') {
           fn(...args);
@@ -625,34 +638,28 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('macro', 'end', 'setInterval');
+        tick('end');
+        if (activeIntervals.has(intervalId)) activeIntervals.set(intervalId, scheduleTick());
       }
     };
 
     const intervalId = originalSetInterval(wrappedFn, delayNum);
-    activeIntervals.add(intervalId);
+    activeIntervals.set(intervalId, scheduleTick());
     intervalIterations.set(intervalId, 0);
     return intervalId;
   };
   if (scopeProto) scopeProto.setInterval = runnerScope.setInterval;
 
-  runnerScope.clearInterval = (id) => {
-    if (activeIntervals.has(id)) {
-      activeIntervals.delete(id);
-      intervalIterations.delete(id);
-      markAsyncEnd();
-    }
-    return originalClearInterval(id);
-  };
+  runnerScope.clearInterval = clearTimer;
   if (scopeProto) scopeProto.clearInterval = runnerScope.clearInterval;
 
   // ============= queueMicrotask =============
   runnerScope.queueMicrotask = (fn) => {
-    pushTimeline('micro', 'enqueue', 'queueMicrotask');
+    const task = enqueueTask('micro', 'queueMicrotask');
     markAsyncStart();
 
     return originalQueueMicrotask(() => {
-      pushTimeline('micro', 'start', 'queueMicrotask');
+      task('start');
       try {
         if (typeof fn === 'function') {
           fn();
@@ -660,7 +667,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('micro', 'end', 'queueMicrotask');
+        task('end');
         markAsyncEnd();
       }
     });
@@ -669,26 +676,26 @@ runnerScope.addEventListener('message', async (event) => {
 
   // ============= requestAnimationFrame =============
   runnerScope.requestAnimationFrame = (fn) => {
-    pushTimeline('raf', 'enqueue', 'requestAnimationFrame', {
+    const task = enqueueTask('raf', 'requestAnimationFrame', {
       apiMeta: { type: 'raf' }
     });
     markAsyncStart();
 
     const currentRafId = ++rafId;
-    activeRAFs.add(currentRafId);
+    activeRAFs.set(currentRafId, task);
 
     originalSetTimeout(() => {
-      if (!activeRAFs.has(currentRafId)) return;
+      if (!activeRAFs.delete(currentRafId)) return;
 
       rafIterations++;
       if (rafIterations > MAX_RAF_ITERATIONS) {
         console.warn('[Sandbox] requestAnimationFrame reached maximum iterations (' + MAX_RAF_ITERATIONS + ').');
-        activeRAFs.delete(currentRafId);
+        task('cancel');
         markAsyncEnd();
         return;
       }
 
-      pushTimeline('raf', 'start', 'requestAnimationFrame');
+      task('start');
       try {
         if (typeof fn === 'function') {
           fn(performance.now());
@@ -696,8 +703,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('raf', 'end', 'requestAnimationFrame');
-        activeRAFs.delete(currentRafId);
+        task('end');
         markAsyncEnd();
       }
     }, 16);
@@ -708,6 +714,7 @@ runnerScope.addEventListener('message', async (event) => {
 
   runnerScope.cancelAnimationFrame = (id) => {
     if (activeRAFs.has(id)) {
+      activeRAFs.get(id)('cancel');
       activeRAFs.delete(id);
       markAsyncEnd();
     }
@@ -720,7 +727,7 @@ runnerScope.addEventListener('message', async (event) => {
     const shortUrl = urlStr.length > 30 ? urlStr.substring(0, 30) + '...' : urlStr;
     const label = 'fetch(' + shortUrl + ')';
 
-    pushTimeline('macro', 'enqueue', label, {
+    const task = enqueueTask('macro', label, {
       apiMeta: { type: 'fetch', url: urlStr }
     });
     markAsyncStart();
@@ -731,7 +738,7 @@ runnerScope.addEventListener('message', async (event) => {
     // JSON Response payload make pushTimeline/markAsyncStart/markAsyncEnd deterministic.
     await new Promise(resolve => originalSetTimeout(resolve, 50));
 
-    pushTimeline('macro', 'start', label);
+    task('start');
 
     // Future extension point: inspect options.signal or other flags here if we want
     // runnerScope.fetch to exercise abort or failure paths in tests later.
@@ -744,7 +751,7 @@ runnerScope.addEventListener('message', async (event) => {
       headers: { 'Content-Type': 'application/json' }
     });
 
-    pushTimeline('macro', 'end', label);
+    task('end');
     markAsyncEnd();
 
     return mockResponse;
@@ -760,13 +767,13 @@ runnerScope.addEventListener('message', async (event) => {
       return function wrappedCallback(...args) {
         // Track ONLY when the callback actually runs
         markAsyncStart();
-        pushTimeline('micro', 'enqueue', label);
-        pushTimeline('micro', 'start', label);
+        const task = enqueueTask('micro', label);
+        task('start');
 
         try {
           return callback.apply(this, args);
         } finally {
-          pushTimeline('micro', 'end', label);
+          task('end');
           markAsyncEnd();
         }
       };
@@ -786,12 +793,12 @@ runnerScope.addEventListener('message', async (event) => {
   Promise.prototype.finally = function patchedFinally(onFinally) {
     return originalFinally.call(this, typeof onFinally === 'function' ? () => {
       markAsyncStart();
-      pushTimeline('micro', 'enqueue', 'promise.finally');
-      pushTimeline('micro', 'start', 'promise.finally');
+      const task = enqueueTask('micro', 'promise.finally');
+      task('start');
       try {
         return onFinally();
       } finally {
-        pushTimeline('micro', 'end', 'promise.finally');
+        task('end');
         markAsyncEnd();
       }
     } : onFinally);

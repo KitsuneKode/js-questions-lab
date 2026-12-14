@@ -585,13 +585,11 @@ describe('worker-source', () => {
     expect(source).toMatch(/cleanup\(\)[\s\S]*completionPosted = true/);
   });
 
-  it('tracks cancelled timeouts and reuses DOM shim nodes', async () => {
+  it('reuses DOM shim nodes', async () => {
     const { generateWorkerSource } = await import('./worker-source');
 
     const source = generateWorkerSource();
 
-    expect(source).toContain('const activeTimeouts = new Set()');
-    expect(source).toContain('runnerScope.clearTimeout = (id) =>');
     expect(source).toContain("const documentNode = createMockElement('document')");
     expect(source).toContain('const elementsById = new Map()');
     expect(source).toContain('const elementsBySelector = new Map()');

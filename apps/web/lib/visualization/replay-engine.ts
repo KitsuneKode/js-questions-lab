@@ -120,6 +120,16 @@ function describeEvent(event: EnhancedTimelineEvent): StepMeta {
   const prettyLabel = normalizeLabel(event.label);
 
   // Synchronous execution
+  if (event.phase === 'cancel') {
+    return {
+      title: `${prettyLabel} cancelled`,
+      caption: 'The pending callback was removed before it could run.',
+      durationMs: 800,
+      badge: 'Cancelled',
+      badgeColor: 'slate',
+    };
+  }
+
   if (event.kind === 'sync' && event.phase === 'start') {
     return {
       title: 'Script execution begins',
@@ -338,6 +348,7 @@ export function buildEnhancedReplaySteps(
     snapshot = cloneSnapshot(snapshot);
     const meta = describeEvent(event);
     const prettyLabel = normalizeLabel(event.label);
+    const taskKey = event.taskId === undefined ? event.label : String(event.taskId);
 
     // Handle different event types
     switch (event.kind) {
@@ -399,9 +410,9 @@ export function buildEnhancedReplaySteps(
             label: prettyLabel,
             startTime: event.at,
           };
-          const queue = pendingMicro.get(event.label) || [];
+          const queue = pendingMicro.get(taskKey) || [];
           queue.push(pending);
-          pendingMicro.set(event.label, queue);
+          pendingMicro.set(taskKey, queue);
 
           snapshot.microtaskQueue.push({
             id: itemId,
@@ -409,19 +420,19 @@ export function buildEnhancedReplaySteps(
             kind: 'micro',
           });
         } else if (event.phase === 'start') {
-          const queue = pendingMicro.get(event.label) || [];
+          const queue = pendingMicro.get(taskKey) || [];
           const pending = queue.shift();
           if (queue.length === 0) {
-            pendingMicro.delete(event.label);
+            pendingMicro.delete(taskKey);
           } else {
-            pendingMicro.set(event.label, queue);
+            pendingMicro.set(taskKey, queue);
           }
 
           if (pending) {
             // Remove from microtask queue
             snapshot.microtaskQueue = snapshot.microtaskQueue.filter((q) => q.id !== pending.id);
             // Add to call stack
-            activeCalls.set(event.label, pending.id);
+            activeCalls.set(taskKey, pending.id);
             snapshot.callStack.push({
               id: pending.id,
               name: prettyLabel,
@@ -431,10 +442,10 @@ export function buildEnhancedReplaySteps(
           }
           snapshot.eventLoopPhase = 'executing';
         } else if (event.phase === 'end') {
-          const frameId = activeCalls.get(event.label);
+          const frameId = activeCalls.get(taskKey);
           if (frameId) {
             snapshot.callStack = snapshot.callStack.filter((f) => f.id !== frameId);
-            activeCalls.delete(event.label);
+            activeCalls.delete(taskKey);
           }
           // Check what's next
           snapshot.eventLoopPhase =
@@ -458,9 +469,9 @@ export function buildEnhancedReplaySteps(
             delay,
             apiMeta: event.apiMeta,
           };
-          const queue = pendingMacro.get(event.label) || [];
+          const queue = pendingMacro.get(taskKey) || [];
           queue.push(pending);
-          pendingMacro.set(event.label, queue);
+          pendingMacro.set(taskKey, queue);
 
           // Add to Web APIs (timers live here until they fire)
           snapshot.webApis.push({
@@ -471,13 +482,17 @@ export function buildEnhancedReplaySteps(
             startTime: event.at,
             url: event.apiMeta?.url,
           });
+        } else if (event.phase === 'cancel') {
+          const cancelled = pendingMacro.get(taskKey)?.shift();
+          if (!pendingMacro.get(taskKey)?.length) pendingMacro.delete(taskKey);
+          snapshot.webApis = snapshot.webApis.filter((item) => item.id !== cancelled?.id);
         } else if (event.phase === 'start') {
-          const queue = pendingMacro.get(event.label) || [];
+          const queue = pendingMacro.get(taskKey) || [];
           const pending = queue.shift();
           if (queue.length === 0) {
-            pendingMacro.delete(event.label);
+            pendingMacro.delete(taskKey);
           } else {
-            pendingMacro.set(event.label, queue);
+            pendingMacro.set(taskKey, queue);
           }
 
           if (pending) {
@@ -491,7 +506,7 @@ export function buildEnhancedReplaySteps(
               delay: pending.delay,
             });
             // Then add to call stack
-            activeCalls.set(event.label, pending.id);
+            activeCalls.set(taskKey, pending.id);
             snapshot.callStack.push({
               id: pending.id,
               name: prettyLabel,
@@ -501,11 +516,11 @@ export function buildEnhancedReplaySteps(
           }
           snapshot.eventLoopPhase = 'executing';
         } else if (event.phase === 'end') {
-          const frameId = activeCalls.get(event.label);
+          const frameId = activeCalls.get(taskKey);
           if (frameId) {
             snapshot.callStack = snapshot.callStack.filter((f) => f.id !== frameId);
             snapshot.taskQueue = snapshot.taskQueue.filter((t) => t.id !== frameId);
-            activeCalls.delete(event.label);
+            activeCalls.delete(taskKey);
           }
           // Check what's next
           snapshot.eventLoopPhase =
@@ -526,9 +541,9 @@ export function buildEnhancedReplaySteps(
             label: 'rAF',
             startTime: event.at,
           };
-          const queue = pendingRaf.get(event.label) || [];
+          const queue = pendingRaf.get(taskKey) || [];
           queue.push(pending);
-          pendingRaf.set(event.label, queue);
+          pendingRaf.set(taskKey, queue);
 
           snapshot.webApis.push({
             id: itemId,
@@ -536,18 +551,22 @@ export function buildEnhancedReplaySteps(
             type: 'raf',
             startTime: event.at,
           });
+        } else if (event.phase === 'cancel') {
+          const cancelled = pendingRaf.get(taskKey)?.shift();
+          if (!pendingRaf.get(taskKey)?.length) pendingRaf.delete(taskKey);
+          snapshot.webApis = snapshot.webApis.filter((item) => item.id !== cancelled?.id);
         } else if (event.phase === 'start') {
-          const queue = pendingRaf.get(event.label) || [];
+          const queue = pendingRaf.get(taskKey) || [];
           const pending = queue.shift();
           if (queue.length === 0) {
-            pendingRaf.delete(event.label);
+            pendingRaf.delete(taskKey);
           } else {
-            pendingRaf.set(event.label, queue);
+            pendingRaf.set(taskKey, queue);
           }
 
           if (pending) {
             snapshot.webApis = snapshot.webApis.filter((w) => w.id !== pending.id);
-            activeCalls.set(event.label, pending.id);
+            activeCalls.set(taskKey, pending.id);
             snapshot.callStack.push({
               id: pending.id,
               name: 'rAF callback',
@@ -557,10 +576,10 @@ export function buildEnhancedReplaySteps(
           }
           snapshot.eventLoopPhase = 'executing';
         } else if (event.phase === 'end') {
-          const frameId = activeCalls.get(event.label);
+          const frameId = activeCalls.get(taskKey);
           if (frameId) {
             snapshot.callStack = snapshot.callStack.filter((f) => f.id !== frameId);
-            activeCalls.delete(event.label);
+            activeCalls.delete(taskKey);
           }
           snapshot.eventLoopPhase = 'idle';
         }
