@@ -65,7 +65,8 @@ import {
   buildQuestionScopeQuery,
   parseQuestionScope,
 } from '@/lib/content/query';
-import type { QuestionDiscoveryItem, QuestionRecord } from '@/lib/content/types';
+import type { QuestionRecord, QuestionSummary } from '@/lib/content/types';
+import { useQuestionSearch } from '@/lib/content/use-question-search';
 import { useQuestionKeyboard } from '@/lib/keyboard/use-question-keyboard';
 import { useProgress } from '@/lib/progress/progress-context';
 import { useSectionProgressStore } from '@/lib/progress/section-progress-store';
@@ -86,7 +87,7 @@ type RuntimeAwareQuestion = QuestionRecord & {
 interface QuestionIDEClientProps {
   question: RuntimeAwareQuestion;
   locale?: string;
-  questionIndex?: QuestionDiscoveryItem[];
+  questionIndex?: QuestionSummary[];
   breadcrumbs?: React.ReactNode;
 }
 
@@ -166,6 +167,12 @@ export function QuestionIDEClient({
   const primaryTag = question.tags[0];
   const t = useTranslations('ide');
   const tCommon = useTranslations('common');
+  const tFilters = useTranslations('questions.filters');
+  const { text: searchText, retry: retrySearch } = useQuestionSearch(
+    locale ?? 'en',
+    Boolean(scope.q || searchOpen),
+  );
+  const waitingForScope = Boolean(scope.q && !searchText);
   const tQuestion = useTranslations('question');
   const tScratchpad = useTranslations('scratchpad');
 
@@ -394,10 +401,14 @@ export function QuestionIDEClient({
     () => buildQuestionScopeQuery(scope, { includePage: false }),
     [scope],
   );
-  const staticScopedQuestions = useMemo(
-    () => applyServerFilters(questionIndex, scope),
-    [questionIndex, scope],
-  );
+  const staticScopedQuestions = useMemo(() => {
+    if (waitingForScope) return [];
+    const index =
+      scope.q && searchText
+        ? questionIndex.map((item) => ({ ...item, searchText: searchText[item.id] }))
+        : questionIndex;
+    return applyServerFilters(index, scope);
+  }, [questionIndex, scope, searchText, waitingForScope]);
   const staticScopedIds = useMemo(
     () => staticScopedQuestions.map((scopedQuestion) => scopedQuestion.id),
     [staticScopedQuestions],
@@ -420,7 +431,7 @@ export function QuestionIDEClient({
       return;
     }
 
-    if (!progressReady) {
+    if (!progressReady || waitingForScope) {
       return;
     }
 
@@ -434,7 +445,7 @@ export function QuestionIDEClient({
         ids: liveStatusScopedIds,
       };
     });
-  }, [filterQuery, liveStatusScopedIds, progressReady, scope.status]);
+  }, [filterQuery, liveStatusScopedIds, progressReady, scope.status, waitingForScope]);
 
   const scopedNavigationIds = useMemo(() => {
     if (scope.status !== 'all' && !progressReady) {
@@ -460,6 +471,7 @@ export function QuestionIDEClient({
   ]);
 
   const navigationIds = useMemo(() => {
+    if (waitingForScope) return [];
     if (scope.status !== 'all' && !progressReady) {
       return [];
     }
@@ -475,6 +487,7 @@ export function QuestionIDEClient({
     return allQuestionIds;
   }, [
     allQuestionIds,
+    waitingForScope,
     progressReady,
     question.id,
     scope.status,
@@ -494,16 +507,6 @@ export function QuestionIDEClient({
   const nextHref = nextId
     ? `${linkPrefix}/questions/${nextId}${filterQuery ? `?${filterQuery}` : ''}`
     : null;
-
-  useEffect(() => {
-    if (prevHref) {
-      router.prefetch(prevHref);
-    }
-
-    if (nextHref) {
-      router.prefetch(nextHref);
-    }
-  }, [nextHref, prevHref, router]);
 
   useQuestionKeyboard({
     isAnswered,
@@ -555,6 +558,14 @@ export function QuestionIDEClient({
         </div>
 
         <div className="flex items-center gap-3">
+          {waitingForScope &&
+            (searchText === null ? (
+              <Button variant="secondary" size="sm" onClick={retrySearch}>
+                {tCommon('retry')}
+              </Button>
+            ) : (
+              <span role="status">{tCommon('loading')}</span>
+            ))}
           {prevId && (
             <IntentPrefetchLink href={prevHref ?? '#'}>
               <Button
@@ -1105,51 +1116,62 @@ export function QuestionIDEClient({
 
       {/* Search Dialog */}
       <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <Command className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-popover shadow-2xl">
+        <Command
+          shouldFilter={false}
+          className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-popover shadow-2xl"
+        >
           <CommandInput
-            placeholder="Type a keyword, concept, or question number..."
+            placeholder={tFilters('searchPlaceholder')}
             value={searchQuery}
             onValueChange={setSearchQuery}
           />
           <CommandList className="h-[400px]">
-            <CommandEmpty>No results found.</CommandEmpty>
-            <CommandGroup heading="Questions">
-              {questionIndex
-                .filter(
-                  (q) =>
-                    q.searchText.includes((searchQuery || '').toLowerCase()) ||
-                    q.id === Number(searchQuery),
-                )
-                .slice(0, 10)
-                .map((q) => (
-                  <CommandItem
-                    key={q.id}
-                    onSelect={() => {
-                      setSearchOpen(false);
-                      setSearchQuery('');
-                      router.push(
-                        `${linkPrefix}/questions/${q.id}${filterQuery ? `?${filterQuery}` : ''}`,
-                      );
-                    }}
-                    className="flex cursor-pointer items-center justify-between py-3 transition-colors hover:bg-muted/50"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-[10px] text-tertiary">#{q.id}</span>
-                      <span className="text-sm font-medium text-foreground">{q.title}</span>
-                    </div>
-                    <div className="flex gap-2">
-                      {q.tags.slice(0, 2).map((t) => (
-                        <span
-                          key={t}
-                          className="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-tertiary"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </CommandItem>
-                ))}
-            </CommandGroup>
+            {searchText === null ? (
+              <Button onClick={retrySearch}>{tCommon('retry')}</Button>
+            ) : searchText === undefined ? (
+              <CommandEmpty>{tCommon('loading')}</CommandEmpty>
+            ) : (
+              <>
+                <CommandEmpty>{tFilters('noResults')}</CommandEmpty>
+                <CommandGroup heading={tFilters('groupQuestions')}>
+                  {questionIndex
+                    .filter(
+                      (q) =>
+                        searchText[q.id]?.includes(searchQuery.toLowerCase()) ||
+                        q.id === Number(searchQuery),
+                    )
+                    .slice(0, 10)
+                    .map((q) => (
+                      <CommandItem
+                        key={q.id}
+                        onSelect={() => {
+                          setSearchOpen(false);
+                          setSearchQuery('');
+                          router.push(
+                            `${linkPrefix}/questions/${q.id}${filterQuery ? `?${filterQuery}` : ''}`,
+                          );
+                        }}
+                        className="flex cursor-pointer items-center justify-between py-3 transition-colors hover:bg-muted/50"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-[10px] text-tertiary">#{q.id}</span>
+                          <span className="text-sm font-medium text-foreground">{q.title}</span>
+                        </div>
+                        <div className="flex gap-2">
+                          {q.tags.slice(0, 2).map((t) => (
+                            <span
+                              key={t}
+                              className="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-tertiary"
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </CommandItem>
+                    ))}
+                </CommandGroup>
+              </>
+            )}
           </CommandList>
         </Command>
       </CommandDialog>

@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test';
+
+test('question HTML omits the full discovery index', async ({ request }) => {
+  const response = await request.get('/en/questions/1');
+  expect(response.ok()).toBe(true);
+  const html = await response.text();
+  expect(html).toContain('questionIndex');
+  expect(html).not.toMatch(/searchText|previewCode/);
+});
+
+test('guest builds keep the dashboard private', async ({ request }) => {
+  test.skip(!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.includes('placeholder'));
+  const response = await request.get('/en/dashboard', { maxRedirects: 0 });
+  expect(response.status()).toBe(404);
+});
+
+test('tracing preserves browser global var behavior in question 82', async ({ page }) => {
+  await page.goto('/en/questions/82');
+  await page.getByRole('button', { name: /🥑.*😎/ }).click();
+  await expect(page.getByTestId('question-terminal')).toContainText(/🥑.*😎/s);
+});
+
+test('ordinary navigation avoids the search request until quick search opens', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/question-search/')) requests.push(request.url());
+  });
+  await page.goto('/en/questions/2');
+  await expect(page.getByRole('link', { name: 'Next', exact: true })).toHaveAttribute(
+    'href',
+    '/en/questions/3',
+  );
+  expect(requests).toHaveLength(0);
+  await page.keyboard.press('Control+k');
+  await page.getByPlaceholder('Type a keyword, concept, or question number...').fill('promise');
+  await expect(page.getByRole('option').first()).toContainText('#45');
+  expect(requests).toHaveLength(1);
+});
+
+test('text and progress filters hold navigation until results arrive', async ({ page }) => {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/question-search/en', async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto('/en/questions/45?q=promise&status=unanswered', {
+    waitUntil: 'domcontentloaded',
+  });
+  const next = page.getByRole('link', { name: 'Next', exact: true });
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  await expect(next).toHaveCount(0);
+  release();
+  await expect(next).toHaveAttribute('href', '/en/questions/73?q=promise&status=unanswered');
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(/\/en\/questions\/73\?q=promise&status=unanswered$/);
+});

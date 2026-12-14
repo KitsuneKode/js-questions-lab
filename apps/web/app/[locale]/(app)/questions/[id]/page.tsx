@@ -13,7 +13,7 @@ import { QuestionJsonLd } from '@/components/seo/question-json-ld';
 import {
   getManifest,
   getQuestionById,
-  getQuestionDiscoveryIndex,
+  getQuestionSummaries,
   getQuestions,
   getRelatedQuestions,
 } from '@/lib/content/loaders';
@@ -116,7 +116,7 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
     notFound();
   }
 
-  const questionIndex = getQuestionDiscoveryIndex(locale);
+  const questionIndex = getQuestionSummaries(locale);
   const related = getRelatedQuestions(locale, question, 3);
 
   const questionPath = `questions/${id}`;
