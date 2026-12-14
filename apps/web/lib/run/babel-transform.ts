@@ -8,17 +8,8 @@
 export interface TransformResult {
   code: string;
   error: Error | null;
+  topLevelAwait?: boolean;
 }
-
-const TRACER_RUNTIME = `
-  const __tracer = self.__tracer || {
-    trace: () => {},
-    scopeEnter: () => {},
-    scopeExit: () => {},
-    beforeCall: () => {},
-    afterCall: () => {}
-  };
-`;
 
 interface BabelTypes {
   tryStatement(block: unknown, handler: unknown, finalizer: unknown): unknown;
@@ -37,6 +28,7 @@ interface BabelTemplate {
 }
 
 interface BabelTransformResult {
+  metadata?: { topLevelAwait?: boolean };
   code?: string;
 }
 
@@ -359,6 +351,7 @@ export async function transformForTracing(code: string): Promise<TransformResult
 
     const result = babel.transform(code, {
       plugins: ['tracer-plugin'],
+      parserOpts: { allowAwaitOutsideFunction: true },
       sourceType: 'script',
       retainLines: true,
       compact: false,
@@ -371,10 +364,8 @@ export async function transformForTracing(code: string): Promise<TransformResult
       };
     }
 
-    const transformedCode = `${TRACER_RUNTIME}\n${result.code}`;
-
     return {
-      code: transformedCode,
+      code: result.code,
       error: null,
     };
   } catch (error) {
@@ -396,6 +387,7 @@ export function transformForTracingSync(code: string): TransformResult {
   try {
     const result = Babel.transform(code, {
       plugins: ['tracer-plugin'],
+      parserOpts: { allowAwaitOutsideFunction: true },
       sourceType: 'script',
       retainLines: true,
       compact: false,
@@ -408,10 +400,8 @@ export function transformForTracingSync(code: string): TransformResult {
       };
     }
 
-    const transformedCode = `${TRACER_RUNTIME}\n${result.code}`;
-
     return {
-      code: transformedCode,
+      code: result.code,
       error: null,
     };
   } catch (error) {
@@ -459,9 +449,18 @@ interface ImportExportPath {
   replaceWith(node: unknown): void;
 }
 
+interface AwaitPath {
+  node: { type: string; await?: boolean };
+  getFunctionParent(): unknown;
+}
+
 interface ImportExportPlugin {
   name: string;
   visitor: {
+    'AwaitExpression|ForOfStatement'(
+      path: AwaitPath,
+      state: { file: { metadata: { topLevelAwait?: boolean } } },
+    ): void;
     ImportDeclaration(path: ImportExportPath): void;
     ExportNamedDeclaration(path: ImportExportPath): void;
     ExportDefaultDeclaration(path: ImportExportPath): void;
@@ -473,6 +472,14 @@ function createImportExportStripperPlugin(_babel: BabelRuntime): ImportExportPlu
   return {
     name: 'import-export-stripper',
     visitor: {
+      'AwaitExpression|ForOfStatement'(path, state) {
+        if (
+          (path.node.type === 'AwaitExpression' || path.node.await) &&
+          !path.getFunctionParent()
+        ) {
+          state.file.metadata.topLevelAwait = true;
+        }
+      },
       // Remove all imports: import x from 'y', import { x } from 'y', import 'y'
       ImportDeclaration(path: ImportExportPath) {
         path.remove();
@@ -561,6 +568,7 @@ export async function stripImportsExports(code: string): Promise<TransformResult
 
     return {
       code: result.code,
+      topLevelAwait: result.metadata?.topLevelAwait,
       error: null,
     };
   } catch (error) {
@@ -609,6 +617,7 @@ export function stripImportsExportsSync(code: string): TransformResult {
 
     return {
       code: result.code,
+      topLevelAwait: result.metadata?.topLevelAwait,
       error: null,
     };
   } catch (error) {
@@ -643,7 +652,7 @@ export async function prepareCodeForSandbox(
 
   // If tracing is enabled, apply tracing transform
   if (enableTracing) {
-    return transformForTracing(stripped.code);
+    return { ...(await transformForTracing(stripped.code)), topLevelAwait: stripped.topLevelAwait };
   }
 
   return stripped;

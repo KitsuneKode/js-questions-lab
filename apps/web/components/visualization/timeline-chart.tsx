@@ -339,7 +339,7 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
     return [];
   }
 
-  const orderedEvents = [...events].sort((a, b) => a.at - b.at);
+  const orderedEvents = [...events].sort((a, b) => a.id - b.id);
   const minAt = orderedEvents[0].at;
   const pendingMicro = new Map<string, string[]>();
   const activeMicro = new Map<string, string>();

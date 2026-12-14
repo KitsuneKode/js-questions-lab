@@ -319,14 +319,15 @@ export function buildEnhancedReplaySteps(
 
   resetIdCounter();
 
-  const orderedEvents = [...events].sort((a, b) => a.at - b.at);
+  const orderedEvents = [...events].sort((a, b) => a.id - b.id);
   const minAt = orderedEvents[0].at;
 
   // Tracking state
   const pendingMicro = new Map<string, PendingItem[]>();
   const pendingMacro = new Map<string, PendingItem[]>();
   const pendingRaf = new Map<string, PendingItem[]>();
-  const activeCalls = new Map<string, string>(); // label -> frameId
+  const activeCalls = new Map<string, string>();
+  const scopeFrames: string[] = [];
 
   let snapshot = createEmptySnapshot();
   let logIndex = 0;
@@ -370,7 +371,7 @@ export function buildEnhancedReplaySteps(
       case 'scope': {
         if (event.phase === 'enter') {
           const frameId = generateId('frame');
-          activeCalls.set(event.label, frameId);
+          scopeFrames.push(frameId);
           snapshot.callStack.push({
             id: frameId,
             name: `${prettyLabel}()`,
@@ -381,10 +382,9 @@ export function buildEnhancedReplaySteps(
           snapshot.currentContext = event.context;
           snapshot.eventLoopPhase = 'executing';
         } else if (event.phase === 'exit') {
-          const frameId = activeCalls.get(event.label);
+          const frameId = scopeFrames.pop();
           if (frameId) {
             snapshot.callStack = snapshot.callStack.filter((f) => f.id !== frameId);
-            activeCalls.delete(event.label);
           }
           snapshot.currentContext = event.context;
         }

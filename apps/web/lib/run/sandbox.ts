@@ -429,8 +429,8 @@ export async function runJavaScript(
     const sortedResult = () => ({
       logs,
       errors,
-      timeline: [...timeline].sort((a, b) => a.at - b.at),
-      enhancedTimeline: [...enhancedTimeline].sort((a, b) => a.at - b.at),
+      timeline: [...timeline].sort((a, b) => a.id - b.id),
+      enhancedTimeline: [...enhancedTimeline].sort((a, b) => a.id - b.id),
     });
 
     const cleanup = () => {
@@ -516,6 +516,7 @@ export async function runJavaScript(
       code: executableCode,
       options: {
         enableTracing,
+        topLevelAwait: prepared.topLevelAwait,
         timeout,
       },
     });

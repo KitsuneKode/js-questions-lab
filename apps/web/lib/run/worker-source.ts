@@ -17,6 +17,7 @@ export function generateWorkerSource(): string {
   return `
 'use strict';
 
+(() => {
 const runnerScope = self;
 let activeRunId = null;
 let activeTransportToken = null;
@@ -53,6 +54,18 @@ BLOCKED_APIS.forEach(name => {
       throw new Error(name + ' is not available in sandbox');
     },
     configurable: false
+  };
+  Object.defineProperty(runnerScope, name, descriptor);
+  if (scopeProto) {
+    Object.defineProperty(scopeProto, name, descriptor);
+  }
+});
+
+const BLOCKED_NETWORK = ['XMLHttpRequest', 'WebSocket', 'EventSource', 'Worker', 'SharedWorker', 'BroadcastChannel'];
+BLOCKED_NETWORK.forEach(name => {
+  const descriptor = {
+    get() { throw new Error(name + ' is not available in sandbox'); },
+    configurable: false,
   };
   Object.defineProperty(runnerScope, name, descriptor);
   if (scopeProto) {
@@ -427,30 +440,9 @@ runnerScope.addEventListener('message', async (event) => {
 
   // ============= Timeline =============
   const pushTimeline = (kind, phase, label, extra = {}) => {
-    post({
-      type: 'timeline',
-      event: {
-        id: ++eventId,
-        at: performance.now(),
-        kind,
-        phase,
-        label
-      }
-    });
-
-    if (enableTracing && extra.loc) {
-      post({
-        type: 'enhanced-timeline',
-        event: {
-          id: eventId,
-          at: performance.now(),
-          kind,
-          phase,
-          label,
-          ...extra
-        }
-      });
-    }
+    const event = { id: ++eventId, at: performance.now(), kind, phase, label };
+    post({ type: 'timeline', event });
+    if (enableTracing) post({ type: 'enhanced-timeline', event: { ...event, ...extra } });
   };
 
   // ============= Console Proxy =============
@@ -571,7 +563,7 @@ runnerScope.addEventListener('message', async (event) => {
 
     const timeoutId = originalSetTimeout(() => {
       activeTimeouts.delete(timeoutId);
-      pushTimeline('macro', 'start', 'setTimeout callback');
+      pushTimeline('macro', 'start', 'setTimeout');
       try {
         if (typeof fn === 'function') {
           fn(...args);
@@ -585,7 +577,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('macro', 'end', 'setTimeout callback');
+        pushTimeline('macro', 'end', 'setTimeout');
         markAsyncEnd();
       }
     }, delayNum);
@@ -625,7 +617,7 @@ runnerScope.addEventListener('message', async (event) => {
         return;
       }
 
-      pushTimeline('macro', 'start', 'setInterval callback');
+      pushTimeline('macro', 'start', 'setInterval');
       try {
         if (typeof fn === 'function') {
           fn(...args);
@@ -633,7 +625,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('macro', 'end', 'setInterval callback');
+        pushTimeline('macro', 'end', 'setInterval');
       }
     };
 
@@ -660,7 +652,7 @@ runnerScope.addEventListener('message', async (event) => {
     markAsyncStart();
 
     return originalQueueMicrotask(() => {
-      pushTimeline('micro', 'start', 'queueMicrotask callback');
+      pushTimeline('micro', 'start', 'queueMicrotask');
       try {
         if (typeof fn === 'function') {
           fn();
@@ -668,7 +660,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('micro', 'end', 'queueMicrotask callback');
+        pushTimeline('micro', 'end', 'queueMicrotask');
         markAsyncEnd();
       }
     });
@@ -686,10 +678,7 @@ runnerScope.addEventListener('message', async (event) => {
     activeRAFs.add(currentRafId);
 
     originalSetTimeout(() => {
-      if (!activeRAFs.has(currentRafId)) {
-        markAsyncEnd();
-        return;
-      }
+      if (!activeRAFs.has(currentRafId)) return;
 
       rafIterations++;
       if (rafIterations > MAX_RAF_ITERATIONS) {
@@ -699,7 +688,7 @@ runnerScope.addEventListener('message', async (event) => {
         return;
       }
 
-      pushTimeline('raf', 'start', 'rAF callback');
+      pushTimeline('raf', 'start', 'requestAnimationFrame');
       try {
         if (typeof fn === 'function') {
           fn(performance.now());
@@ -707,7 +696,7 @@ runnerScope.addEventListener('message', async (event) => {
       } catch (error) {
         post({ type: 'error', error: serializeError(error) });
       } finally {
-        pushTimeline('raf', 'end', 'rAF callback');
+        pushTimeline('raf', 'end', 'requestAnimationFrame');
         activeRAFs.delete(currentRafId);
         markAsyncEnd();
       }
@@ -742,7 +731,7 @@ runnerScope.addEventListener('message', async (event) => {
     // JSON Response payload make pushTimeline/markAsyncStart/markAsyncEnd deterministic.
     await new Promise(resolve => originalSetTimeout(resolve, 50));
 
-    pushTimeline('macro', 'start', label + ' resolved');
+    pushTimeline('macro', 'start', label);
 
     // Future extension point: inspect options.signal or other flags here if we want
     // runnerScope.fetch to exercise abort or failure paths in tests later.
@@ -771,6 +760,7 @@ runnerScope.addEventListener('message', async (event) => {
       return function wrappedCallback(...args) {
         // Track ONLY when the callback actually runs
         markAsyncStart();
+        pushTimeline('micro', 'enqueue', label);
         pushTimeline('micro', 'start', label);
 
         try {
@@ -796,6 +786,7 @@ runnerScope.addEventListener('message', async (event) => {
   Promise.prototype.finally = function patchedFinally(onFinally) {
     return originalFinally.call(this, typeof onFinally === 'function' ? () => {
       markAsyncStart();
+      pushTimeline('micro', 'enqueue', 'promise.finally');
       pushTimeline('micro', 'start', 'promise.finally');
       try {
         return onFinally();
@@ -952,12 +943,16 @@ runnerScope.addEventListener('message', async (event) => {
   try {
     pushTimeline('sync', 'start', 'script');
 
-    // Wrap in async IIFE to support top-level await
-    const fn = new Function('return (async () => {\\n' + code + '\\n})();\\n//# sourceURL=snippet.js');
-    await fn();
+    // Ordinary scripts need global var bindings. Only top-level await needs a wrapper.
+    const source = options.topLevelAwait ? '(async () => {\\n' + code + '\\n})()' : '\\n' + code;
+    let completion;
+    try {
+      completion = (0, eval)(source + '\\n//# sourceURL=snippet.js');
+    } finally {
+      pushTimeline('sync', 'end', 'script');
+    }
+    if (options.topLevelAwait) await completion;
     await flushAsyncWork();
-
-    pushTimeline('sync', 'end', 'script');
   } catch (error) {
     post({ type: 'error', error: serializeError(error) });
   } finally {
@@ -965,5 +960,6 @@ runnerScope.addEventListener('message', async (event) => {
     maybePostDone();
   }
 });
+})();
 `;
 }

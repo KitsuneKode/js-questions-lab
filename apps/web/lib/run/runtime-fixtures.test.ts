@@ -1,5 +1,7 @@
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { getQuestionById } from '../content/loaders';
+import { buildEnhancedReplaySteps } from '../visualization/replay-engine';
 import { prepareCodeForSandbox } from './babel-transform';
 import type { EnhancedTimelineEvent, TimelineEvent } from './types';
 import { generateWorkerSource } from './worker-source';
@@ -54,27 +56,8 @@ async function executeSnippetInWorker(
     Headers,
     Request,
     URL,
-    Promise,
-    Error,
-    TypeError,
-    SyntaxError,
-    RangeError,
-    ReferenceError,
-    Map,
-    Set,
-    Date,
-    RegExp,
-    Math,
-    JSON,
-    Object,
-    Array,
-    Number,
-    String,
-    Boolean,
-    Symbol,
-    Function,
     navigator: { userAgent: 'runtime-fixture-test' },
-    console,
+    console: { ...console },
     addEventListener(type: string, handler: (event: { data: unknown }) => void | Promise<void>) {
       const handlers = workerListeners.get(type) ?? [];
       handlers.push(handler);
@@ -173,20 +156,20 @@ async function executeSnippetInWorker(
     };
 
     for (const handler of messageHandlers) {
-      void Promise.resolve(
-        handler({
-          data: {
-            type: 'RUN_CODE',
-            runId,
-            transportToken,
-            code: prepared.code,
-            options: {
-              enableTracing,
-              timeout,
-            },
+      const completion = handler({
+        data: {
+          type: 'RUN_CODE',
+          runId,
+          transportToken,
+          code: prepared.code,
+          options: {
+            enableTracing,
+            topLevelAwait: prepared.topLevelAwait,
+            timeout,
           },
-        }),
-      ).catch(reject);
+        },
+      });
+      if (completion) Promise.prototype.then.call(completion, undefined, reject);
     }
 
     poll();
@@ -203,6 +186,67 @@ async function executeSnippetInWorker(
 }
 
 const fixtures: RuntimeFixture[] = [
+  {
+    name: 'unwinds every recursive call frame independently',
+    code: 'function recur(n) { if (n) recur(n - 1); } recur(2);',
+    enableTracing: true,
+    assert(result) {
+      const steps = buildEnhancedReplaySteps(result.enhancedTimeline);
+      const exits = steps.filter((step) => step.event.phase === 'exit');
+      expect(exits.map((step) => step.snapshot.callStack.length)).toEqual([3, 2, 1]);
+      expect(steps.at(-1)?.snapshot.callStack).toEqual([]);
+    },
+  },
+  {
+    name: 'ends the main frame before promise and timer dispatch',
+    code: "setTimeout(() => console.log('timer'), 0); Promise.resolve().then(() => console.log('then'));",
+    enableTracing: true,
+    expectedLogs: ['then', 'timer'],
+    assert(result) {
+      const steps = buildEnhancedReplaySteps(result.enhancedTimeline, result.logs);
+      const starts = steps.filter((s) => s.event.phase === 'start');
+      expect(starts.map((s) => s.event.kind)).toEqual(['sync', 'micro', 'macro']);
+      for (const step of starts.slice(1)) {
+        expect(step.snapshot.callStack.map((frame) => frame.kind)).toEqual([step.event.kind]);
+      }
+      expect(steps.at(-1)?.snapshot.webApis).toEqual([]);
+      expect(steps.at(-1)?.snapshot.callStack).toEqual([]);
+    },
+  },
+  ...[true, false].flatMap((enableTracing) => [
+    {
+      name: `preserves classic script global var bindings with tracing=${enableTracing}`,
+      enableTracing,
+      code: "var status = '😎'; setTimeout(() => { const data = { status: '🥑', getStatus() { return this.status; } }; console.log(data.getStatus()); console.log(data.getStatus.call(this)); }, 0);",
+      expectedLogs: ['🥑', '😎'],
+    },
+    {
+      name: `preserves explicit strict mode with tracing=${enableTracing}`,
+      enableTracing,
+      code: '"use strict"; function f() { return this === undefined; } console.log(f());',
+      expectedLogs: ['true'],
+    },
+    {
+      name: `supports top-level await with tracing=${enableTracing}`,
+      enableTracing,
+      code: 'const answer = await Promise.resolve(42); console.log(answer);',
+      expectedLogs: ['42'],
+    },
+  ]),
+  ...[
+    'XMLHttpRequest',
+    'WebSocket',
+    'EventSource',
+    'Worker',
+    'SharedWorker',
+    'BroadcastChannel',
+  ].map((name) => ({
+    name: `disallows ${name} inside a snippet`,
+    code: `console.log(typeof ${name});`,
+    assert(result: WorkerHarnessResult) {
+      expect(result.errors[0]?.message).toContain(`${name} is not available in sandbox`);
+    },
+  })),
   {
     name: 'preserves var and let closure semantics in timers',
     code: `
@@ -298,6 +342,37 @@ const fixtures: RuntimeFixture[] = [
 ];
 
 describe('runtime compatibility fixtures', () => {
+  it.each([
+    { id: 30, expected: ['First', 'Third', 'Second'], kind: 'macro' },
+    { id: 82, expected: ['🥑', '😎'], kind: 'macro' },
+    {
+      id: 102,
+      expected: ['second', 'I have resolved!', 'I have resolved!', 'second'],
+      kind: 'micro',
+    },
+  ])('keeps question $id output and task order with tracing on or off', async ({
+    id,
+    expected,
+    kind,
+  }) => {
+    const code = getQuestionById('en', id)?.codeBlocks[0]?.code;
+    if (!code) throw new Error(`Missing question ${id}`);
+    for (const enableTracing of [false, true]) {
+      const result = await executeSnippetInWorker(code, { enableTracing });
+      expect(result.errors).toEqual([]);
+      expect(result.logs.map(stripLogPrefix)).toEqual(expected);
+      const syncEnd = result.timeline.findIndex((e) => e.kind === 'sync' && e.phase === 'end');
+      const callback = result.timeline.findIndex((e) => e.kind === kind && e.phase === 'start');
+      expect(syncEnd).toBeGreaterThan(-1);
+      expect(callback).toBeGreaterThan(syncEnd);
+      if (enableTracing) {
+        const steps = buildEnhancedReplaySteps(result.enhancedTimeline, result.logs);
+        expect(steps.at(-1)?.snapshot.callStack).toEqual([]);
+        expect(steps.at(-1)?.snapshot.webApis).toEqual([]);
+      }
+    }
+  });
+
   for (const fixture of fixtures) {
     it(fixture.name, async () => {
       const result = await executeSnippetInWorker(fixture.code, {
