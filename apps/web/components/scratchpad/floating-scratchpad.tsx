@@ -62,9 +62,9 @@ export function FloatingScratchpad() {
 
   // Re-focus editor whenever the sheet opens
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => editorRef.current?.focus(), 50);
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => editorRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [isOpen]);
 
   const hasAsyncEvents = timeline.some((event) => event.kind === 'macro' || event.kind === 'micro');

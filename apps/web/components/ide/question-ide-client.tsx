@@ -19,7 +19,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Streamdown } from 'streamdown';
-import { MonacoCodeEditor } from '@/components/editor/monaco-code-editor';
 import { DomEventSimulator } from '@/components/ide/dom-event-simulator';
 import { KeyboardHintBar } from '@/components/ide/keyboard-hint-bar';
 import { ResourcesPanel } from '@/components/ide/resources-panel';
@@ -89,17 +88,8 @@ interface QuestionIDEClientProps {
   locale?: string;
   questionIndex?: QuestionSummary[];
   breadcrumbs?: React.ReactNode;
+  source?: React.ReactNode;
 }
-
-const EDITOR_DEFAULT_CODE = `// Write your code here
-// Press Ctrl/Cmd + Enter to run
-
-console.log("Hello, JavaScript!");
-
-const arr = [1, 2, 3, 4, 5];
-const sum = arr.reduce((a, b) => a + b, 0);
-console.log("Sum:", sum);
-`;
 
 const selfGradeLabelKeys = {
   hard: 'gradeHard',
@@ -136,6 +126,7 @@ export function QuestionIDEClient({
   locale,
   questionIndex = [],
   breadcrumbs,
+  source,
 }: QuestionIDEClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -191,7 +182,7 @@ export function QuestionIDEClient({
   const isJavascriptRuntime = runtimeKind === 'javascript';
   const isDomEventRuntime = runtimeKind === 'dom-click-propagation';
   const questionCode = isJavascriptRuntime
-    ? (javascriptCodeBlock?.code ?? EDITOR_DEFAULT_CODE)
+    ? (javascriptCodeBlock?.code ?? primaryCodeBlock?.code ?? '')
     : (primaryCodeBlock?.code ?? '');
   const codePanelTitle =
     primaryCodeBlock?.language === 'html'
@@ -199,8 +190,6 @@ export function QuestionIDEClient({
       : isJavascriptRuntime
         ? 'Question Code'
         : 'Question Snippet';
-  const editorLanguage = primaryCodeBlock?.language === 'html' ? 'html' : 'javascript';
-  const editorPath = `question-${question.id}.${editorLanguage === 'html' ? 'html' : 'js'}`;
   const linkPrefix = locale ? `/${locale}` : '';
 
   const { openScratchpad } = useScratchpad();
@@ -689,13 +678,11 @@ export function QuestionIDEClient({
                   </div>
                 </div>
                 <div className="min-h-0 flex-1 overflow-hidden">
-                  <MonacoCodeEditor
-                    path={editorPath}
-                    value={questionCode}
-                    onChange={() => {}}
-                    language={editorLanguage}
-                    readOnly
-                  />
+                  {source ?? (
+                    <pre className="h-full overflow-auto whitespace-pre-wrap p-4 font-mono text-sm text-zinc-100">
+                      <code>{questionCode}</code>
+                    </pre>
+                  )}
                 </div>
               </div>
             )}

@@ -14,6 +14,20 @@ test('guest builds keep the dashboard private', async ({ request }) => {
   expect(response.status()).toBe(404);
 });
 
+test('library search opens the matching question and preserves the next result', async ({
+  page,
+}) => {
+  await page.goto('/en/questions?q=promise');
+  const result = page.locator('a[href="/en/questions/45?q=promise"]');
+  await result.click();
+  await expect(page).toHaveURL(/\/en\/questions\/45\?q=promise$/);
+  await expect(page.getByTestId('question-source')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Next', exact: true })).toHaveAttribute(
+    'href',
+    '/en/questions/73?q=promise',
+  );
+});
+
 test('tracing preserves browser global var behavior in question 82', async ({ page }) => {
   await page.goto('/en/questions/82');
   await page.getByRole('button', { name: /🥑.*😎/ }).click();
@@ -56,4 +70,32 @@ test('text and progress filters hold navigation until results arrive', async ({ 
   await expect(next).toHaveAttribute('href', '/en/questions/73?q=promise&status=unanswered');
   await page.keyboard.press('ArrowRight');
   await expect(page).toHaveURL(/\/en\/questions\/73\?q=promise&status=unanswered$/);
+});
+
+test.describe('static question source', () => {
+  test.use({ javaScriptEnabled: false });
+  test('shows highlighted JavaScript and escaped HTML without hydration', async ({ page }) => {
+    await page.goto('/en/questions/30');
+    const snippet = page.getByTestId('question-source');
+    await expect(snippet).toBeVisible();
+    await expect(snippet.locator('pre code')).toContainText('const foo');
+    await expect(snippet.locator('span[style]').first()).toBeVisible();
+    await page.goto('/en/questions/31');
+    await expect(snippet).toContainText('onclick');
+    await expect(snippet.locator('[onclick]')).toHaveCount(0);
+  });
+});
+
+test('ordinary practice does not request the Monaco CDN', async ({ page }) => {
+  const urls: string[] = [];
+  await page.route('https://cdn.jsdelivr.net/**', (route) => {
+    urls.push(route.request().url());
+    return route.abort();
+  });
+  await page.goto('/en/questions/30');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  await expect(page.getByTestId('question-source')).toContainText('const foo');
+  await page.getByRole('button', { name: /First.*Third.*Second/ }).click();
+  await expect(page.getByTestId('question-terminal')).toContainText(/First.*Third.*Second/s);
+  expect(urls.filter((url) => url.includes('monaco'))).toEqual([]);
 });

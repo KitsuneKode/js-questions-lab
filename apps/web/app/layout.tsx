@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 const robotoMono = Roboto_Mono({
   subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500'],
+  weight: 'variable',
   variable: '--font-roboto-mono',
 });
 

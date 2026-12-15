@@ -40,10 +40,6 @@ vi.mock('streamdown', () => ({
   Streamdown: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/components/editor/monaco-code-editor', () => ({
-  MonacoCodeEditor: ({ value }: { value: string }) => <pre>{value}</pre>,
-}));
-
 vi.mock('@/components/ide/dom-event-simulator', () => ({
   DomEventSimulator: () => <div>dom-simulator</div>,
 }));

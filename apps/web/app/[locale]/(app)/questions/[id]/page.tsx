@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Container } from '@/components/container';
+import { QuestionCode } from '@/components/ide/question-code';
 import { QuestionIDEDynamic as QuestionIDEClient } from '@/components/ide/question-ide-dynamic';
 import { QuestionCard } from '@/components/question-card';
 import { RelatedTopics } from '@/components/related-topics';
@@ -156,6 +157,7 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
           question={question}
           locale={locale}
           questionIndex={questionIndex}
+          source={question.codeBlocks.length ? <QuestionCode question={question} /> : null}
           breadcrumbs={
             <Breadcrumbs
               items={[
