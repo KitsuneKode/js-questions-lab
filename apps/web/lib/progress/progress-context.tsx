@@ -17,7 +17,10 @@ import {
   fetchStreak,
   fetchXPState,
   recordAttempt,
+  replayGuestAttempts,
 } from '@/lib/engagement/actions';
+import { listGuestAttemptsToReplay } from '@/lib/engagement/guest-replay';
+import { clearsDueReviews } from '@/lib/engagement/srs-clear';
 import {
   fetchServerProgress,
   syncProgressToServer,
@@ -28,6 +31,9 @@ import { useSectionProgressStore } from '@/lib/progress/section-progress-store';
 import { calculateNextReview, type Grade } from '@/lib/progress/srs';
 import {
   type AnswerStatus,
+  type AttemptErrorType,
+  type AttemptMode,
+  createAttemptRecord,
   defaultProgressState,
   type ProgressItem,
   type ProgressState,
@@ -37,7 +43,7 @@ import {
 import { getQuestionTags, getTagQuestionCounts } from '@/lib/progress/tag-metadata';
 import { defaultStreakState, type StreakState, updateStreak } from '@/lib/streaks/calculator';
 import { readStreak, writeStreak } from '@/lib/streaks/storage';
-import { computeXP } from '@/lib/xp/scoring';
+import { buildSrsClearEvent, computeXP } from '@/lib/xp/scoring';
 import type { XPState } from '@/lib/xp/storage';
 import { applyXPEvents, defaultXPState, readXP, writeXP } from '@/lib/xp/storage';
 
@@ -52,9 +58,19 @@ type ProgressAction =
       questionId: number;
       selected: 'A' | 'B' | 'C' | 'D' | null;
       status: AnswerStatus;
+      mode?: AttemptMode;
+      responseText?: string;
+      timeMs?: number;
+      submissionId?: string;
+      unjudgeable?: boolean;
     }
   | { type: 'bookmark'; questionId: number }
-  | { type: 'grade'; questionId: number; grade: Grade }
+  | {
+      type: 'grade';
+      questionId: number;
+      grade: Grade;
+      errorType?: AttemptErrorType;
+    }
   | { type: 'replace'; item: ProgressItem }
   | { type: 'merge'; serverItems: ProgressItem[] };
 
@@ -94,7 +110,16 @@ function progressReducer(state: ProgressState, action: ProgressAction): Progress
             ...prev,
             attempts: [
               ...prev.attempts,
-              { selected: action.selected, status: action.status, attemptedAt: now },
+              createAttemptRecord({
+                selected: action.selected,
+                status: action.status,
+                attemptedAt: now,
+                mode: action.mode,
+                responseText: action.responseText,
+                timeMs: action.timeMs,
+                submissionId: action.submissionId,
+                unjudgeable: action.unjudgeable,
+              }),
             ],
             updatedAt: now,
           },
@@ -122,12 +147,25 @@ function progressReducer(state: ProgressState, action: ProgressAction): Progress
       const now = new Date().toISOString();
       const prev = ensureItem(state, action.questionId);
       const newSrsData = calculateNextReview(action.grade, prev.srsData);
+      const attempts =
+        prev.attempts.length === 0
+          ? prev.attempts
+          : prev.attempts.map((attempt, index) =>
+              index === prev.attempts.length - 1
+                ? createAttemptRecord({
+                    ...attempt,
+                    selfGrade: action.grade,
+                    ...(action.errorType ? { errorType: action.errorType } : {}),
+                  })
+                : attempt,
+            );
       return {
         ...state,
         questions: {
           ...state.questions,
           [String(action.questionId)]: {
             ...prev,
+            attempts,
             srsData: newSrsData,
             updatedAt: now,
           },
@@ -168,9 +206,17 @@ interface ProgressContextValue {
     questionId: number,
     selected: 'A' | 'B' | 'C' | 'D' | null,
     status: AnswerStatus,
-    options?: { difficulty?: Difficulty; recallAnswer?: string; locale?: string },
+    options?: {
+      difficulty?: Difficulty;
+      recallAnswer?: string;
+      locale?: string;
+      mode?: AttemptMode;
+      timeMs?: number;
+      errorType?: AttemptErrorType;
+      unjudgeable?: boolean;
+    },
   ) => void;
-  saveSelfGrade: (questionId: number, grade: Grade) => void;
+  saveSelfGrade: (questionId: number, grade: Grade, errorType?: AttemptErrorType) => void;
   toggleBookmark: (questionId: number) => void;
   xpState: XPState;
   streakState: StreakState;
@@ -196,6 +242,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const { isSignedIn } = useSafeAuth();
   // Track the previous isSignedIn value to detect sign-out transitions.
   const prevSignedInRef = useRef(isSignedIn);
+  // Tracks whether sign-in merge already ran this session (hydrate on re-run, merge on false→true).
+  const wasSignedInForMergeRef = useRef(false);
 
   // ---------------------------------------------------------------------------
   // Init: load guest data from session-keyed localStorage on mount
@@ -229,16 +277,36 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   // Sign-in: merge guest session into server, then consume the guest session
   // ---------------------------------------------------------------------------
   useEffect(() => {
-    if (!isSignedIn || !ready) return;
+    if (!isSignedIn || !ready) {
+      if (!isSignedIn) {
+        wasSignedInForMergeRef.current = false;
+      }
+      return;
+    }
+
+    const isSignInTransition = !wasSignedInForMergeRef.current;
+    wasSignedInForMergeRef.current = true;
 
     let cancelled = false;
     setSyncStatus('syncing');
 
     (async () => {
       try {
+        if (!isSignInTransition) {
+          const [serverItems, serverXP, serverStreak] = await Promise.all([
+            fetchServerProgress(),
+            fetchXPState(),
+            fetchStreak(),
+          ]);
+          if (cancelled) return;
+          dispatch({ type: 'merge', serverItems });
+          setXPState(serverXP);
+          setStreakState(serverStreak ?? defaultStreakState);
+          setSyncStatus('idle');
+          return;
+        }
+
         const guestSid = guestSidRef.current;
-        // Read guest progress before fetching server data so we capture
-        // exactly what was accumulated in this guest session.
         const guestProgress = guestSid ? readProgress(guestSid) : defaultProgressState;
 
         const [serverItems, serverXP, serverStreak] = await Promise.all([
@@ -247,36 +315,51 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           fetchStreak(),
         ]);
 
-        if (!cancelled) {
-          dispatch({ type: 'merge', serverItems });
-          setXPState(serverXP);
-          // Streak: server is authoritative for authenticated state
-          const authoritativeStreak = serverStreak ?? defaultStreakState;
-          setStreakState(authoritativeStreak);
+        if (cancelled) return;
 
-          // Push any guest progress that is newer than what's on the server
-          const localNewer: ProgressItem[] = [];
-          for (const localItem of Object.values(guestProgress.questions)) {
-            const serverItem = serverItems.find((s) => s.questionId === localItem.questionId);
-            if (!serverItem || new Date(localItem.updatedAt) > new Date(serverItem.updatedAt)) {
-              localNewer.push(localItem);
-            }
+        dispatch({ type: 'merge', serverItems });
+
+        const toReplay = listGuestAttemptsToReplay(guestProgress, serverItems);
+        let nextXP = serverXP;
+        let nextStreak = serverStreak ?? defaultStreakState;
+
+        if (toReplay.length > 0) {
+          const replayed = await replayGuestAttempts(toReplay);
+          if (replayed) {
+            nextXP = replayed.xpState;
+            nextStreak = replayed.streakState;
           }
-
-          if (localNewer.length > 0) {
-            await syncProgressToServer(localNewer);
-          }
-
-          // Consume the guest session: delete its data and rotate to a fresh SID.
-          // Any future sign-out will start with a clean guest session.
-          if (guestSid) {
-            clearGuestData(guestSid);
-            const newSid = rotateGuestSid();
-            guestSidRef.current = newSid;
-          }
-
-          setSyncStatus('idle');
         }
+
+        const bookmarkDeltas: ProgressItem[] = [];
+        for (const localItem of Object.values(guestProgress.questions)) {
+          const serverItem = serverItems.find((item) => item.questionId === localItem.questionId);
+          if (Boolean(localItem.bookmarked) !== Boolean(serverItem?.bookmarked)) {
+            bookmarkDeltas.push({
+              questionId: localItem.questionId,
+              attempts: [],
+              bookmarked: localItem.bookmarked,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+        }
+
+        if (bookmarkDeltas.length > 0) {
+          await syncProgressToServer(bookmarkDeltas);
+        }
+
+        if (cancelled) return;
+
+        setXPState(nextXP);
+        setStreakState(nextStreak);
+
+        // 4) Consume guest session
+        if (guestSid) {
+          clearGuestData(guestSid);
+          guestSidRef.current = rotateGuestSid();
+        }
+
+        setSyncStatus('idle');
       } catch (error) {
         if (!cancelled) {
           console.error('Sign-in sync failed:', error);
@@ -313,7 +396,15 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       questionId: number,
       selected: 'A' | 'B' | 'C' | 'D' | null,
       status: AnswerStatus,
-      options?: { difficulty?: Difficulty; recallAnswer?: string; locale?: string },
+      options?: {
+        difficulty?: Difficulty;
+        recallAnswer?: string;
+        locale?: string;
+        mode?: AttemptMode;
+        timeMs?: number;
+        errorType?: AttemptErrorType;
+        unjudgeable?: boolean;
+      },
     ) => {
       const now = new Date().toISOString();
       const submissionId =
@@ -321,8 +412,23 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           ? crypto.randomUUID()
           : `${questionId}:${now}:${selected ?? 'recall'}`;
       const difficulty = options?.difficulty ?? 'beginner';
+      const mode: AttemptMode =
+        options?.mode ??
+        (typeof options?.recallAnswer === 'string' && options.recallAnswer.trim().length > 0
+          ? 'recall'
+          : 'quiz');
       const prev = ensureItem(stateRef.current, questionId);
-      dispatch({ type: 'attempt', questionId, selected, status });
+      dispatch({
+        type: 'attempt',
+        questionId,
+        selected,
+        status,
+        mode,
+        responseText: options?.recallAnswer,
+        timeMs: options?.timeMs,
+        submissionId,
+        unjudgeable: options?.unjudgeable,
+      });
 
       const questionTags = getQuestionTags(questionId);
       const tagCounts = getTagQuestionCounts();
@@ -343,6 +449,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           submissionId,
           recallAnswer: options?.recallAnswer,
           locale: options?.locale,
+          mode,
+          timeMs: options?.timeMs,
+          errorType: options?.errorType,
         })
           .then((result) => {
             if (!result) return;
@@ -389,14 +498,17 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   );
 
   const saveSelfGrade = useCallback(
-    (questionId: number, grade: Grade) => {
-      dispatch({ type: 'grade', questionId, grade });
+    (questionId: number, grade: Grade, errorType?: AttemptErrorType) => {
+      const before = stateRef.current;
+      dispatch({ type: 'grade', questionId, grade, errorType });
+
       if (isSignedIn) {
         setSyncStatus('syncing');
-        applyServerSelfGrade(questionId, grade)
-          .then((serverItem) => {
-            if (serverItem) {
-              dispatch({ type: 'replace', item: serverItem });
+        applyServerSelfGrade(questionId, grade, errorType)
+          .then((result) => {
+            if (result) {
+              dispatch({ type: 'replace', item: result.progressItem });
+              if (result.xpState) setXPState(result.xpState);
             }
             setSyncStatus('idle');
           })
@@ -406,6 +518,21 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           });
         return;
       }
+
+      if (!clearsDueReviews(Object.values(before.questions), questionId, Date.now())) return;
+      const event = buildSrsClearEvent(questionId);
+      const sid = guestSidRef.current;
+      setXPState((prevXP) => {
+        const today = event.timestamp.slice(0, 10);
+        if (
+          prevXP.events.some((e) => e.eventType === 'srs_clear' && e.timestamp.startsWith(today))
+        ) {
+          return prevXP;
+        }
+        const next = applyXPEvents(prevXP, [event]);
+        if (sid) writeXP(sid, next);
+        return next;
+      });
     },
     [isSignedIn],
   );

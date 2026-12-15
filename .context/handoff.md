@@ -17,7 +17,7 @@ success on previously missed questions, review completion and seven-day return.
 
 Continue from the root checkout on `fix/production-practice`, based on `origin/dev`
 at `66047dc`. The local `dev` branch was behind. Target `dev` for review and follow
-the promotion workflow. The last checked release was v0.1.7. This work is local.
+the promotion workflow. The last checked release was v0.1.7. Keep this PR in draft until staging passes.
 
 - Adopted `feat/agent-readiness` at `fd5b81a`, including the existing JS Questions Lab
   name, current .in host, public API routing and Markdown negotiation. The alternate
@@ -51,24 +51,24 @@ the promotion workflow. The last checked release was v0.1.7. This work is local.
    and sync on staging. The public question page still referenced the retired
    host on December 15. Reproduce the reported stale-cookie redirect with an
    isolated staging session. A build guard cannot change an existing deployment.
-   Compare #87 against the integrated .in edits before retiring it.
+   The integrated site configuration and public links supersede #87.
 2. **Finish the worker and replay review.** The worker API restrictions from #81
    are included. Only the worker directive of its CSP is active. Reconcile custom
    Clerk origins and Monaco in staging before adopting a broader policy.
    Investigate async suspension, accurate Promise queue timing, variable capture
    and the current placeholder for the value of `this` in the scope inspector.
    Extend the three corpus regressions to runnable questions with verifiable answers.
-3. **Protect learner progress.** Review #80 then #82, #83 and #84 together.
-   At triage #80 had 17 unresolved discussions. Check which later commits address
-   each finding. The stacked heads lacked full project CI. Run it on each candidate
-   against dev before promotion. Rehearsing #80 and #84 separately at `0374c24`
-   showed four conflicts each. Keep the current handoff and static preview in
-   place of the old detail loading screen. In `apps/web/proxy.ts` and
-   `apps/web/components/ide/question-ide-client.tsx`, preserve Markdown and
-   guest routing, filtered navigation, visible snippets and progress writes.
-   The separately preserved practice UX also touches the library page, now
-   at `apps/web/app/[locale]/(app)/questions/(library)/page.tsx`.
-   Recheck server-owned XP, clocks, guest-merge idempotency and weekly totals.
+3. **Verify progress on staging.** The branch incorporates #80, #82, #83 and
+   #84 in that order. It keeps Supabase and excludes the unused Convex scaffold.
+   Review the combined changes against the 17 original discussions on #80.
+   Apply the four migrations after the April baseline in order on an isolated
+   staging database. Run the [database checks](../supabase/verification/README.md)
+   on an empty test database. Set `SUPABASE_SECRET_KEY` on the server before
+   testing signed-in writes. Coordinate the permission change with the app
+   rollout. The previous app relies on write permissions that the migration removes.
+   Test guest import twice, self-grading the last due question, weekly totals,
+   display names and streaks. Test retries and concurrent updates. Progress and
+   XP writes still use separate requests and users can edit their progress.
 4. **Bring back focused practice UX.** Review the preserved dashboard and next
    practice card separately. Measure answer-to-review completion and errors on
    subsequent attempts. Review the header, console and shortcuts at 1280×800
@@ -81,28 +81,25 @@ the promotion workflow. The last checked release was v0.1.7. This work is local.
    `lastReviewed`), authorization and existing sync before switching. Test a
    rollback and guest import with representative data.
 6. **Park React and payments.** Keep #85 and #86 separate. Resolve React runtime
-   ownership before taking the Sandpack work. Compare older #18 and #26 and their
-   stashes for unique changes before closing or deleting anything.
+   ownership before taking the Sandpack work. Both drafts still depend on
+   `fix/engagement-correctness`. Keep that branch until the drafts are rebased
+   onto the accepted work in `dev`. The old #18 and #26 branches remain available.
 
-## Recovery points
+## Deferred work
 
-All ten worktrees remain. Three local branches capture tracked and non-ignored
-untracked changes before consolidation.
+The alternate redesign, extra practice UX and older payment changes are preserved
+separately. Review those changes selectively, especially overlapping domain,
+proxy, runner, SEO and backend work. No brand or payment change is part of this PR.
 
-| Local branch | Commit | Contents |
-| --- | --- | --- |
-| chore/preserve-root-audit | 0be153a | Redesign, branding, discovery, tooling, ADRs and alternate Convex work |
-| chore/preserve-practice-ux | 6432bf8 | Additional dashboard, localization and practice changes on the #80 checkout |
-| chore/preserve-payments-proxy | 5a36501 | Proxy change on the #18 checkout |
+## Integrated checks on 2026-12-15
 
-The original five stashes have stable refs under `refs/preserve/20261214/stash-0`
-through `stash-4`. The root index has a separate `root-audit-index` ref there.
-The extra root stash is `befa155`. The verified pre-consolidation bundle is local
-at `.git/consolidation-20261214/project.bundle`. It excludes ignored files and
-subsequent commits. Review changes selectively, especially overlapping domain,
-proxy, runner, SEO and backend work.
+- Lint, typecheck, 353 unit tests, the parser tests and a local guest production
+  build passed. Chromium passed 20 Playwright tests. The separate mobile check
+  covered nine routes per locale and quick search in all six locales.
+- All eight migrations and the transaction-based engagement smoke test passed in
+  local PGlite with stubbed auth roles. This does not verify Clerk or hosted RLS.
 
-## Verification on 2026-12-15
+## Verification before the progress integration on 2026-12-15
 
 - `bun run typecheck`, `bun run lint`, `bun run test` (263 tests),
   `node scripts/parse-readme.test.mjs` and a guest production build passed.
@@ -143,12 +140,12 @@ billed ISR savings.
 
 ## Deployment storage and code splitting on 2026-12-15
 
-The project had 14 ready deployments, all with 930 question detail paths.
+Before PR cleanup, the project had 14 ready deployments, all with 930 question detail paths.
 Ten were previews on branches with open PRs, one was the preview for
 `dev` with an assigned domain, and three were production deployments.
 These match [Vercel's retention exceptions](https://vercel.com/docs/deployment-retention).
-Review #18 and #26 for unique work before retiring their branches. Keep the
-staging domain and production rollback history. No deployments were deleted.
+Keep the staging domain and production rollback history. No deployments were deleted.
+Recheck retention after PR closure before estimating any storage savings.
 
 The reported 12.82 GB is consistent with repeated large builds. Fourteen copies
 of the reconstructed release's app directory alone would be 12.32 GB. The
@@ -167,9 +164,10 @@ segments, and metadata. It is already included in the app total.
 | Production source 37085f4 with working font config | 879,792,151 | 857,395,534 | 930 |
 | Prior optimizations 941da0b | 372,374,594 | 350,661,598 | 930 |
 | Compact navigation and scoped messages | 277,123,309 | 257,070,160 | 930 |
+| Integrated practice and review | 303,249,710 | 279,975,639 | 930 |
 
 The old Google Fonts build failed, so the release reconstruction used the same
-font configuration as the working branch. The latest pass saved 95,251,285
+font configuration as the working branch. The compact navigation pass saved 95,251,285
 app bytes. Static assets changed from 6,613,881 to 6,614,975 bytes. Splitting
 the shared search dialog and practice runner primarily changes download timing.
 The scratchpad still imports the runner within its existing lazy boundary.

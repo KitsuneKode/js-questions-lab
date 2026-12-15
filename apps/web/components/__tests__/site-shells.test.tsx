@@ -6,7 +6,10 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/fr',
+  useRouter: () => ({ prefetch: vi.fn() }),
+}));
 
 vi.mock('@/components/auth-provider', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,

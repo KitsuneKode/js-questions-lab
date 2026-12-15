@@ -5,22 +5,22 @@ This folder contains repeatable checks for the engagement schema and its app-fac
 ## Files
 
 - `engagement_smoke_test.sql`
-  Verifies the `xp_events` and `user_streaks` tables, leaderboard views, indexes, grants, and UTC weekly boundary logic. It inserts seeded rows inside a transaction and ends with `ROLLBACK`, so it does not leave residue behind.
+  Verifies the `xp_events` and `user_streaks` tables, leaderboard functions, indexes, grants, and UTC weekly boundary logic. It inserts seeded rows inside a transaction and ends with `ROLLBACK`, so it does not leave residue behind.
 
 ## Recommended Verification Flow
 
-1. Apply the migration in [20260406000000_engagement_schema.sql](/home/kitsunekode/Projects/lydia-js-questions/supabase/migrations/20260406000000_engagement_schema.sql).
+1. Apply all [migrations](../migrations/) in order to an empty local test database.
 2. Run `engagement_smoke_test.sql` in Supabase SQL Editor or with `psql`.
 3. Smoke-test the app while signed in:
    - answer one question correctly
    - answer one question incorrectly
    - self-grade a recall question
    - revisit the leaderboard page
-4. Confirm the backing tables/views reflect the app behavior:
+4. Confirm the tables and functions reflect the app behavior:
    - `xp_events` contains server-computed events
    - `user_streaks` updates once per day as expected
-   - `leaderboard_weekly` excludes rows before Monday `00:00 UTC`
-   - `leaderboard_alltime` includes the full history
+   - `get_weekly_leaderboard()` excludes rows before Monday `00:00 UTC`
+   - `get_alltime_leaderboard()` includes the full history
 
 ## Manual App Checks
 

@@ -1,6 +1,14 @@
 import type { QuestionRecord } from '@/lib/content/types';
 import { calculateNextReview, type Grade } from '@/lib/progress/srs';
-import type { AnswerStatus, AttemptRecord, ProgressItem } from '@/lib/progress/storage';
+import {
+  type AnswerStatus,
+  type AttemptErrorType,
+  type AttemptMode,
+  type AttemptRecord,
+  createAttemptRecord,
+  type ProgressItem,
+  patchLastAttempt,
+} from '@/lib/progress/storage';
 import { defaultStreakState, type StreakState, updateStreak } from '@/lib/streaks/calculator';
 import { computeXP, type XPEvent } from '@/lib/xp/scoring';
 import { applyXPEvents, defaultXPState, type XPState } from '@/lib/xp/storage';
@@ -14,6 +22,9 @@ export interface AttemptInput {
   previousStreakState?: StreakState;
   selected: AttemptRecord['selected'];
   recallAnswer?: string | null;
+  mode?: AttemptMode;
+  timeMs?: number;
+  submissionId?: string;
   answeredAt?: string;
 }
 
@@ -29,6 +40,7 @@ export interface SelfGradeInput {
   questionId: number;
   previousProgress?: ProgressItem;
   grade: Grade;
+  errorType?: AttemptErrorType;
   gradedAt?: string;
 }
 
@@ -43,8 +55,12 @@ function ensureProgressItem(questionId: number, progress: ProgressItem | undefin
   );
 }
 
+export function isUnjudgeableQuestion(question: QuestionForAttempt): boolean {
+  return question.correctOption == null;
+}
+
 function evaluateRecallAnswer(question: QuestionForAttempt, recallAnswer: string): AnswerStatus {
-  if (!question.correctOption) return 'incorrect';
+  if (isUnjudgeableQuestion(question) || !question.correctOption) return 'incorrect';
 
   const correctKey = question.correctOption.toLowerCase();
   const correctOption = question.options.find((option) => option.key === question.correctOption);
@@ -63,6 +79,10 @@ export function resolveAttemptStatus(
   selected: AttemptRecord['selected'],
   recallAnswer?: string | null,
 ): AnswerStatus {
+  if (isUnjudgeableQuestion(question)) {
+    return 'incorrect';
+  }
+
   if (typeof recallAnswer === 'string' && recallAnswer.trim().length > 0) {
     return evaluateRecallAnswer(question, recallAnswer);
   }
@@ -119,9 +139,13 @@ export function buildAuthoritativeAttemptResult({
   previousStreakState = defaultStreakState,
   selected,
   recallAnswer,
+  mode,
+  timeMs,
+  submissionId,
   answeredAt = new Date().toISOString(),
 }: AttemptInput): AttemptResult {
   const baseProgress = ensureProgressItem(question.id, previousProgress);
+  const unjudgeable = isUnjudgeableQuestion(question);
   const status = resolveAttemptStatus(question, selected, recallAnswer);
   const today = answeredAt.slice(0, 10);
   const isFirstAnswerToday = previousXPState.events.every(
@@ -131,25 +155,39 @@ export function buildAuthoritativeAttemptResult({
     previousXPState.events,
     question.id,
   );
+  const resolvedMode: AttemptMode =
+    mode ??
+    (typeof recallAnswer === 'string' && recallAnswer.trim().length > 0 ? 'recall' : 'quiz');
 
-  const xpEvents = computeXP({
-    questionId: question.id,
-    status,
-    difficulty: question.difficulty,
-    srsData: baseProgress.srsData,
-    priorAttempts: priorAttemptSummaries,
-    isFirstAnswerToday,
-  }).map((event) => ({ ...event, timestamp: answeredAt }));
+  const xpEvents = unjudgeable
+    ? []
+    : computeXP({
+        questionId: question.id,
+        status,
+        difficulty: question.difficulty,
+        srsData: baseProgress.srsData,
+        priorAttempts: priorAttemptSummaries,
+        isFirstAnswerToday,
+        now: new Date(answeredAt),
+      }).map((event) => ({ ...event, timestamp: answeredAt }));
 
   const progressItem: ProgressItem = {
     ...baseProgress,
     attempts: [
       ...baseProgress.attempts,
-      {
+      createAttemptRecord({
         selected,
         status,
         attemptedAt: answeredAt,
-      },
+        mode: resolvedMode,
+        responseText:
+          typeof recallAnswer === 'string' && recallAnswer.trim().length > 0
+            ? recallAnswer.trim()
+            : undefined,
+        timeMs,
+        submissionId,
+        unjudgeable: unjudgeable || undefined,
+      }),
     ],
     updatedAt: answeredAt,
   };
@@ -170,12 +208,17 @@ export function buildAuthoritativeSelfGradeResult({
   questionId,
   previousProgress,
   grade,
+  errorType,
   gradedAt = new Date().toISOString(),
 }: SelfGradeInput): ProgressItem {
   const baseProgress = ensureProgressItem(questionId, previousProgress);
 
   return {
     ...baseProgress,
+    attempts: patchLastAttempt(baseProgress.attempts, {
+      selfGrade: grade,
+      ...(errorType ? { errorType } : {}),
+    }),
     srsData: calculateNextReview(grade, baseProgress.srsData),
     updatedAt: gradedAt,
   };

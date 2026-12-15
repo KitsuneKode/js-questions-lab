@@ -15,6 +15,19 @@ describe('client translation payloads', () => {
       expect(shell).not.toHaveProperty('credits');
     }
     expect(app.ide).toEqual(messages.ide);
+    expect(app.ide).toMatchObject({
+      previousGrade: expect.stringContaining('{grade}'),
+      reviewGradeHint: expect.any(String),
+      tryAgain: expect.any(String),
+    });
+    expect(app.dashboard).toMatchObject({
+      xpLevelRequirement: expect.stringContaining('{count}'),
+      xpLevelMax: expect.any(String),
+      dailyReviewTitle: expect.any(String),
+      dailyReviewEmpty: expect.any(String),
+      dailyReviewCta: expect.any(String),
+      browseAll: expect.any(String),
+    });
     expect(app).not.toHaveProperty('landing');
     expect(site.landing).toEqual(messages.landing);
     expect(site).not.toHaveProperty('ide');

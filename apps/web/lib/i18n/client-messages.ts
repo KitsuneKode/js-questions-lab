@@ -10,7 +10,18 @@ const shared = [
   'shortcuts',
 ] as const;
 const namespaces = {
-  app: [...shared, 'dashboard', 'debugger', 'hints', 'ide', 'leaderboard', 'progress', 'question'],
+  app: [
+    ...shared,
+    'accountDashboard',
+    'paths',
+    'dashboard',
+    'debugger',
+    'hints',
+    'ide',
+    'leaderboard',
+    'progress',
+    'question',
+  ],
   site: [...shared, 'contact', 'landing'],
 } as const satisfies Record<string, readonly Namespace[]>;
 

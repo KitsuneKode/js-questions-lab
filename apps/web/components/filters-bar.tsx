@@ -112,7 +112,12 @@ export function FiltersBar({
   }, [setOpen]);
   const [progressOpen, setProgressOpen] = useState(false);
   const normalizedStatus: ListingStatus =
-    status === 'answered' || status === 'unanswered' || status === 'bookmarked' ? status : 'all';
+    status === 'answered' ||
+    status === 'unanswered' ||
+    status === 'bookmarked' ||
+    status === 'review'
+      ? status
+      : 'all';
 
   const { state: progressState } = useProgress();
   const bookmarkedCount = useMemo(

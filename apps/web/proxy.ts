@@ -14,6 +14,7 @@ import {
 } from '@/lib/agent/paths';
 import { routing } from './i18n/routing';
 import { isClerkEnabled } from './lib/auth/clerk-key';
+import { isApiOrTrpcPath } from './lib/auth/proxy-path';
 
 const handleI18nRouting = createIntlMiddleware(routing);
 
@@ -25,7 +26,7 @@ const LLMS_DESCRIBEDBY_LINK = '</llms.txt>; rel="describedby"';
 
 function isMachineReadablePath(pathname: string): boolean {
   return (
-    /^\/(api|trpc)(\/|$)/.test(pathname) ||
+    isApiOrTrpcPath(pathname) ||
     pathname === '/llms.txt' ||
     pathname === '/llms-full.txt' ||
     pathname === '/robots.txt' ||

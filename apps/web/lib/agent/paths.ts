@@ -9,7 +9,7 @@ export type MarkdownClassification =
   | { type: 'unknown' };
 
 const STATIC_SITE_PAGES = new Set(['contact', 'credits', 'release-notes']);
-const APP_PAGES = new Set(['dashboard', 'leaderboard', 'progress']);
+const APP_PAGES = new Set(['dashboard', 'leaderboard', 'progress', 'paths', 'review']);
 const AUTH_PAGES = new Set(['sign-in', 'sign-up']);
 
 function normalizePathname(pathname: string): string {
