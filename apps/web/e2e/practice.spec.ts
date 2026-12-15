@@ -6,7 +6,7 @@ test('question HTML omits the full discovery index', async ({ request }) => {
   const html = await response.text();
   expect(html).toContain('questionIndex');
   expect(html).not.toContain('searchText');
-  // Only the three related cards need code previews. Navigation uses summaries.
+  // Only the three related cards need code previews. Navigation uses compact rows.
   expect(html.match(/previewCode/g) ?? []).toHaveLength(3);
 });
 
@@ -56,9 +56,11 @@ test('ordinary navigation avoids the search request until quick search opens', a
   );
   expect(requests).toHaveLength(0);
   await page.keyboard.press('Control+k');
-  await page.getByPlaceholder('Type a keyword, concept, or question number...').fill('promise');
+  await page.getByPlaceholder('Type a keyword, concept, or question number...').fill('PrOmIsE');
   await expect(page.getByRole('option').first()).toContainText('#45');
   expect(requests).toHaveLength(1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/en\/questions\/45$/);
 });
 
 test('text and progress filters hold navigation until results arrive', async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   getQuestions,
   getRelatedQuestions,
 } from '@/lib/content/loaders';
+import { fromNavigationRow, toNavigationRow } from '@/lib/content/navigation-index';
 import { applyServerFilters } from '@/lib/content/query';
 import { useQuestionSearch } from '@/lib/content/use-question-search';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/config';
@@ -43,7 +44,19 @@ describe('question detail search', () => {
       );
       expect(JSON.stringify(summaries).length).toBeLessThan(JSON.stringify(original).length / 3);
       expect(texts).toEqual(Object.fromEntries(original.map((q) => [q.id, q.searchText])));
-      const index = summaries.map((s) => ({ ...s, searchText: texts[s.id] }));
+      const rows = summaries.map(toNavigationRow);
+      const navigation = rows.map(fromNavigationRow);
+      expect(navigation).toEqual(
+        summaries.map(({ id, title, tags, difficulty, runnable }) => ({
+          id,
+          title,
+          tags,
+          difficulty,
+          runnable,
+        })),
+      );
+      expect(JSON.stringify(rows).length).toBeLessThan(JSON.stringify(summaries).length / 2);
+      const index = navigation.map((s) => ({ ...s, searchText: texts[s.id] }));
       for (const filters of [{ q: 'promise' }, { q: 'var', tags: ['scope'], runnable: true }]) {
         expect(applyServerFilters(index, filters).map((q) => q.id)).toEqual(
           applyServerFilters(original, filters).map((q) => q.id),

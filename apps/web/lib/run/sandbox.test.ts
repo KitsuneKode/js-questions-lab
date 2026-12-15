@@ -280,7 +280,7 @@ describe('sandbox API usage', () => {
     );
 
     expect(ideClientSource).toMatch(
-      /import\s+\{\s*runJavaScript\s*\}\s+from\s+['"]@\/lib\/run\/sandbox['"]/,
+      /const\s+\{\s*runJavaScript\s*\}\s*=\s*await import\(['"]@\/lib\/run\/sandbox['"]\)/,
     );
     expect(ideClientSource).not.toContain('runJavaScriptInEnhancedSandbox');
 

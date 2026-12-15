@@ -28,15 +28,6 @@ import { TerminalOutput } from '@/components/terminal/terminal-output';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -56,19 +47,19 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable-panel';
+import { fromNavigationRow, type NavigationRow } from '@/lib/content/navigation-index';
 import {
   applyServerFilters,
   applyStatusFilter,
   buildQuestionScopeQuery,
   parseQuestionScope,
 } from '@/lib/content/query';
-import type { QuestionRecord, QuestionSummary } from '@/lib/content/types';
+import type { QuestionRecord } from '@/lib/content/types';
 import { useQuestionSearch } from '@/lib/content/use-question-search';
 import { useQuestionKeyboard } from '@/lib/keyboard/use-question-keyboard';
 import { useProgress } from '@/lib/progress/progress-context';
 import { useSectionProgressStore } from '@/lib/progress/section-progress-store';
 import { useQuestionProgress } from '@/lib/progress/use-question-progress';
-import { runJavaScript } from '@/lib/run/sandbox';
 import type { TerminalLogEntry } from '@/lib/run/terminal';
 import { getPrimaryErrorMessage, toTerminalLogEntries } from '@/lib/run/terminal';
 import type { EnhancedTimelineEvent, TimelineEvent } from '@/lib/run/types';
@@ -77,6 +68,8 @@ function PanelLoading() {
   const t = useTranslations('common');
   return <span role="status">{t('loading')}</span>;
 }
+
+const QuestionSearchDialog = dynamic(() => import('@/components/question-search-dialog'));
 
 const Streamdown = dynamic(() => import('streamdown').then((mod) => mod.Streamdown), {
   loading: PanelLoading,
@@ -101,7 +94,7 @@ type RuntimeAwareQuestion = QuestionRecord & {
 interface QuestionIDEClientProps {
   question: RuntimeAwareQuestion;
   locale?: string;
-  questionIndex?: QuestionSummary[];
+  questionIndex?: NavigationRow[];
   breadcrumbs?: React.ReactNode;
   source?: React.ReactNode;
 }
@@ -139,20 +132,17 @@ function inferRuntimeKind(question: RuntimeAwareQuestion): QuestionRuntimeKind {
 export function QuestionIDEClient({
   question,
   locale,
-  questionIndex = [],
+  questionIndex: navigationRows,
   breadcrumbs,
   source,
 }: QuestionIDEClientProps) {
+  const questionIndex = useMemo(
+    () => navigationRows?.map(fromNavigationRow) ?? [],
+    [navigationRows],
+  );
   const router = useRouter();
   const searchParams = useSearchParams();
-  const scope = useMemo(() => {
-    const params: Record<string, string | string[]> = {};
-    for (const key of searchParams.keys()) {
-      const values = searchParams.getAll(key);
-      params[key] = values.length > 1 ? values : (values[0] ?? '');
-    }
-    return parseQuestionScope(params);
-  }, [searchParams]);
+  const scope = useMemo(() => parseQuestionScope(searchParams), [searchParams]);
 
   const { state: progress, ready: progressReady } = useProgress();
   const [preferredMode, setPreferredMode] = useState<'quiz' | 'hard'>('quiz');
@@ -173,11 +163,8 @@ export function QuestionIDEClient({
   const primaryTag = question.tags[0];
   const t = useTranslations('ide');
   const tCommon = useTranslations('common');
-  const tFilters = useTranslations('questions.filters');
-  const { text: searchText, retry: retrySearch } = useQuestionSearch(
-    locale ?? 'en',
-    Boolean(scope.q || searchOpen),
-  );
+  const searchIndex = useQuestionSearch(locale ?? 'en', Boolean(scope.q || searchOpen));
+  const { text: searchText, retry: retrySearch } = searchIndex;
   const waitingForScope = Boolean(scope.q && !searchText);
   const tQuestion = useTranslations('question');
   const tScratchpad = useTranslations('scratchpad');
@@ -271,6 +258,7 @@ export function QuestionIDEClient({
       setRunnerError(null);
 
       try {
+        const { runJavaScript } = await import('@/lib/run/sandbox');
         const result = await runJavaScript(javascriptCodeBlock.code, {
           enableTracing: true,
         });
@@ -513,6 +501,7 @@ export function QuestionIDEClient({
     : null;
 
   useQuestionKeyboard({
+    disabled: searchOpen,
     isAnswered,
     options: question.options,
     prevHref,
@@ -1118,66 +1107,20 @@ export function QuestionIDEClient({
       />
 
       {/* Search Dialog */}
-      <CommandDialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <Command
-          shouldFilter={false}
-          className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-popover shadow-2xl"
-        >
-          <CommandInput
-            placeholder={tFilters('searchPlaceholder')}
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-          />
-          <CommandList className="h-[400px]">
-            {searchText === null ? (
-              <Button onClick={retrySearch}>{tCommon('retry')}</Button>
-            ) : searchText === undefined ? (
-              <CommandEmpty>{tCommon('loading')}</CommandEmpty>
-            ) : (
-              <>
-                <CommandEmpty>{tFilters('noResults')}</CommandEmpty>
-                <CommandGroup heading={tFilters('groupQuestions')}>
-                  {questionIndex
-                    .filter(
-                      (q) =>
-                        searchText[q.id]?.includes(searchQuery.toLowerCase()) ||
-                        q.id === Number(searchQuery),
-                    )
-                    .slice(0, 10)
-                    .map((q) => (
-                      <CommandItem
-                        key={q.id}
-                        onSelect={() => {
-                          setSearchOpen(false);
-                          setSearchQuery('');
-                          router.push(
-                            `${linkPrefix}/questions/${q.id}${filterQuery ? `?${filterQuery}` : ''}`,
-                          );
-                        }}
-                        className="flex cursor-pointer items-center justify-between py-3 transition-colors hover:bg-muted/50"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono text-[10px] text-tertiary">#{q.id}</span>
-                          <span className="text-sm font-medium text-foreground">{q.title}</span>
-                        </div>
-                        <div className="flex gap-2">
-                          {q.tags.slice(0, 2).map((t) => (
-                            <span
-                              key={t}
-                              className="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-tertiary"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      </CommandItem>
-                    ))}
-                </CommandGroup>
-              </>
-            )}
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      {searchOpen && (
+        <QuestionSearchDialog
+          open={searchOpen}
+          setOpen={setSearchOpen}
+          inputValue={searchQuery}
+          setInputValue={setSearchQuery}
+          allQuestions={questionIndex}
+          searchIndex={searchIndex}
+          onSelect={(id) => {
+            setSearchQuery('');
+            router.push(`${linkPrefix}/questions/${id}${filterQuery ? `?${filterQuery}` : ''}`);
+          }}
+        />
+      )}
     </div>
   );
 }

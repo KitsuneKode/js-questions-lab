@@ -29,15 +29,16 @@ the promotion workflow. The last checked release was v0.1.7. This work is local.
   unwinds recursive frames independently. Both replay views track tasks using
   their registration IDs. Cancellation removes the pending item, and each
   interval tick has its own ID. Promise callback enqueue is observed at dispatch.
-- Keep navigation summaries in the page. Load search text per locale on quick search
+- Keep compact navigation rows in the page. Load search text per locale on quick search
   or a text filter, with retry and deduplication. Wait for matches before navigating
   a filtered set. Removed unconditional neighbor prefetch and blanket content tracing.
   Library and related cards get summaries with three-line previews. Navigation
   prefetch starts on sustained hover or focus. Only Latin fonts are preloaded.
   Other subsets load when needed.
 - Static HTML now includes the highlighted question source. The interactive view
-  and debugger reuse it. Load the Markdown renderer, replay and debugger panels
-  when displayed. Only the editable scratchpad needs Monaco. The library and marketing
+  and debugger reuse it. Load search, the runner, Markdown renderer and replay
+  tools on demand. Each route group passes its own client translations.
+  Only the editable scratchpad needs Monaco. The library and marketing
   loading screens are scoped to their route groups so they cannot hide the
   question when scripts are delayed or disabled. The URL paths are unchanged.
 
@@ -103,7 +104,7 @@ proxy, runner, SEO and backend work.
 
 ## Verification on 2026-12-15
 
-- `bun run typecheck`, `bun run lint`, `bun run test` (257 tests),
+- `bun run typecheck`, `bun run lint`, `bun run test` (263 tests),
   `node scripts/parse-readme.test.mjs` and a guest production build passed.
   The root package has no `test:scripts` alias on this branch.
 - 20 Playwright checks passed against that local build in Chromium, including search
@@ -124,7 +125,7 @@ already generate static responses and send cache headers through a shared helper
 Kept all seven cache policies unchanged. The CLI returned no billing breakdown
 and route-level reads and writes were unavailable. No plan changes were made.
 
-Compared local guest builds against `33fe613` using a fresh Chromium context at
+Compared `941da0b` against `33fe613` using a fresh Chromium context at
 1280 × 800 for each English page. Summed encoded response body bytes for the
 document and resources 1.5 seconds after network idle, before interaction.
 Two runs of the updated build returned the same totals.
@@ -139,3 +140,50 @@ Uncompressed library HTML fell from 325,677 to 243,230 bytes. English Question 1
 HTML fell from 143,925 to 137,936 bytes. Some transfers move to first use.
 These results cannot establish production latency, full-session traffic or
 billed ISR savings.
+
+## Deployment storage and code splitting on 2026-12-15
+
+The project had 14 ready deployments, all with 930 question detail paths.
+Ten were previews on branches with open PRs, one was the preview for
+`dev` with an assigned domain, and three were production deployments.
+These match [Vercel's retention exceptions](https://vercel.com/docs/deployment-retention).
+Review #18 and #26 for unique work before retiring their branches. Keep the
+staging domain and production rollback history. No deployments were deleted.
+
+The reported 12.82 GB is consistent with repeated large builds. Fourteen copies
+of the reconstructed release's app directory alone would be 12.32 GB. The
+usage command returned HTTP 404, and the inspector repeats the same function
+digest across many paths. Summing those function sizes would overcount.
+[Deployment Storage](https://vercel.com/docs/deployment-storage) covers retained
+outputs. Local file sizes show the scale. Actual billing remains unverified.
+
+Run `bun run build` and then `node scripts/measure-build-output.mjs` at the root.
+The script sums logical file bytes and reports static assets and server chunks
+separately. The question subset includes HTML, RSC payloads, full and partial
+segments, and metadata. It is already included in the app total.
+
+| Local guest build | Next server/app bytes | Question subset bytes | Question pages |
+| --- | ---: | ---: | ---: |
+| Production source 37085f4 with working font config | 879,792,151 | 857,395,534 | 930 |
+| Prior optimizations 941da0b | 372,374,594 | 350,661,598 | 930 |
+| Compact navigation and scoped messages | 277,123,309 | 257,070,160 | 930 |
+
+The old Google Fonts build failed, so the release reconstruction used the same
+font configuration as the working branch. The latest pass saved 95,251,285
+app bytes. Static assets changed from 6,613,881 to 6,614,975 bytes. Splitting
+the shared search dialog and practice runner primarily changes download timing.
+The scratchpad still imports the runner within its existing lazy boundary.
+
+Fresh guest Chromium sessions on English Question 1 transferred 456,866 bytes
+of JavaScript before interaction, down from 475,065 at `941da0b`. Total encoded
+response bodies were 591,894 bytes on home, 599,201 on the library and 607,777
+on Question 1. Two runs agreed. Mobile checks covered seven routes in each
+locale, including opening, focusing and closing quick search.
+
+Next 16.2.3's experimental analyzer captured 26 routes before and after.
+This version lacks the newer JSONL export. The client check used analyzer
+source paths and built JavaScript. The seven progress and engagement imports
+were client references to server actions. A Clerk environment variable name
+appeared in bundled dependency code. No secret value or server database
+implementation was found in the checked guest chunks. Authenticated deployment
+behavior and the full production import graph remain unverified.

@@ -14,10 +14,10 @@ import { QuestionJsonLd } from '@/components/seo/question-json-ld';
 import {
   getManifest,
   getQuestionById,
-  getQuestionSummaries,
   getQuestions,
   getRelatedQuestions,
 } from '@/lib/content/loaders';
+import { toNavigationRow } from '@/lib/content/navigation-index';
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/i18n/config';
 import {
   getAlternateLanguages,
@@ -117,7 +117,7 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
     notFound();
   }
 
-  const questionIndex = getQuestionSummaries(locale);
+  const questionIndex = getQuestions(locale).map(toNavigationRow);
   const related = getRelatedQuestions(locale, question, 3);
 
   const questionPath = `questions/${id}`;

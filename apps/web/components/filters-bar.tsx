@@ -7,20 +7,12 @@ import {
   IconSearch as Search,
   IconX as X,
 } from '@tabler/icons-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SectionProgressTracker } from '@/components/section-progress-tracker';
 import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import {
   Dialog,
   DialogContent,
@@ -34,6 +26,8 @@ import type { useQuestionSearch } from '@/lib/content/use-question-search';
 import { useFilterPending } from '@/lib/filters/filter-pending-context';
 import { useProgress } from '@/lib/progress/progress-context';
 import { cn } from '@/lib/utils';
+
+const QuestionSearchDialog = dynamic(() => import('@/components/question-search-dialog'));
 
 const difficultyLabelKeys = {
   beginner: 'filters.beginner',
@@ -102,8 +96,6 @@ export function FiltersBar({
     setActiveDifficulties(difficulties?.length ? difficulties : difficulty ? [difficulty] : []);
   }, [difficulties, difficulty]);
 
-  const tCommon = useTranslations('common');
-  const { text, retry } = searchIndex;
   const [inputValue, setInputValue] = useState(search);
   const [showAllTags, setShowAllTags] = useState(false);
 
@@ -352,65 +344,19 @@ export function FiltersBar({
             </kbd>
           </button>
 
-          <CommandDialog open={open} onOpenChange={setOpen}>
-            <Command
-              shouldFilter={false}
-              className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-popover shadow-2xl"
-            >
-              <CommandInput
-                placeholder={t('filters.searchPlaceholder')}
-                value={inputValue}
-                onValueChange={setInputValue}
-              />
-              <CommandList className="h-[400px]">
-                {text === null ? (
-                  <Button onClick={retry}>{tCommon('retry')}</Button>
-                ) : text === undefined ? (
-                  <CommandEmpty>{tCommon('loading')}</CommandEmpty>
-                ) : (
-                  <>
-                    <CommandEmpty>{t('filters.noResults')}</CommandEmpty>
-                    <CommandGroup heading={t('filters.groupQuestions')}>
-                      {allQuestions
-                        .filter(
-                          (q) =>
-                            text[q.id]?.includes(inputValue.trim().toLowerCase()) ||
-                            q.id === Number(inputValue),
-                        )
-                        .slice(0, 10)
-                        .map((q) => (
-                          <CommandItem
-                            key={q.id}
-                            onSelect={() => {
-                              setOpen(false);
-                              router.push(
-                                `/${locale}/questions/${q.id}${detailQuery ? `?${detailQuery}` : ''}`,
-                              );
-                            }}
-                            className="flex cursor-pointer items-center justify-between py-3 transition-colors hover:bg-muted/50"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="font-mono text-[10px] text-tertiary">#{q.id}</span>
-                              <span className="text-sm font-medium text-foreground">{q.title}</span>
-                            </div>
-                            <div className="flex gap-2">
-                              {q.tags.slice(0, 2).map((t) => (
-                                <span
-                                  key={t}
-                                  className="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-tertiary"
-                                >
-                                  {t}
-                                </span>
-                              ))}
-                            </div>
-                          </CommandItem>
-                        ))}
-                    </CommandGroup>
-                  </>
-                )}
-              </CommandList>
-            </Command>
-          </CommandDialog>
+          {open && (
+            <QuestionSearchDialog
+              open={open}
+              setOpen={setOpen}
+              inputValue={inputValue}
+              setInputValue={setInputValue}
+              allQuestions={allQuestions}
+              searchIndex={searchIndex}
+              onSelect={(id) =>
+                router.push(`/${locale}/questions/${id}${detailQuery ? `?${detailQuery}` : ''}`)
+              }
+            />
+          )}
 
           {/* Difficulty Multi-Select */}
           <div className="flex items-center gap-1.5 bg-surface border border-border-subtle rounded-lg p-1">

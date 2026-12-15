@@ -1,5 +1,6 @@
 import type { QuestionDiscoveryItem, QuestionRecord, QuestionSummary } from '@/lib/content/types';
 import type { ProgressState } from '@/lib/progress/storage';
+import type { NavigationQuestion } from './navigation-index';
 
 export type ListingStatus = 'all' | 'answered' | 'unanswered' | 'bookmarked';
 type SearchParamValue = string | string[] | undefined;
@@ -26,7 +27,7 @@ export interface QuestionScope {
   page: number;
 }
 
-type SearchableQuestion = QuestionSummary &
+type SearchableQuestion = NavigationQuestion &
   Partial<Pick<QuestionDiscoveryItem, 'searchText'>> &
   Partial<Pick<QuestionRecord, 'promptMarkdown' | 'explanationMarkdown'>>;
 

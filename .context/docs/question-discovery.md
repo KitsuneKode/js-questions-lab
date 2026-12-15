@@ -7,7 +7,8 @@ This note captures the implementation decisions for the question library, filter
 - Question discovery state lives in the URL so links are shareable, reload-safe, and compatible with static generation.
 - Multi-select filters use repeated query params, for example `?tags=scope&tags=async&difficulties=beginner`.
 - Server-compatible filtering logic lives in `apps/web/lib/content/query.ts`.
-- Library cards and related questions use summaries with up to three lines of code. Question navigation only needs summaries.
+- Library cards and related questions use summaries with up to three lines of code. Question navigation uses compact rows with ID, title, tags, difficulty and runnable status. Keep both conversions in `lib/content/navigation-index.ts` in sync.
+- The practice and library pages load one shared search dialog on demand. Practice shortcuts pause while search is open.
 - Opening quick search or visiting a URL with a text query loads `/api/question-search/[locale]`. The library and practice view share a request per locale. On failure, offer a retry and wait for results before enabling scoped navigation.
 - Tag, difficulty, progress and runnable filters work without downloading search text.
 
