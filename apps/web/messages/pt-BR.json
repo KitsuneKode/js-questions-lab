@@ -12,7 +12,8 @@
     "contact": "Contato",
     "shortcuts": "Atalhos",
     "signIn": "Entrar",
-    "leaderboard": "Classificação"
+    "leaderboard": "Classificação",
+    "paths": "Trilhas"
   },
   "questions": {
     "title": "Biblioteca de perguntas",
@@ -141,6 +142,12 @@
       "patternsTitle": "Mais de 30 padrões de React",
       "patternsSubtitle": "Do javascript-react-patterns da Lydia Hallie, transformados em desafios interativos.",
       "patternsMore": "+20 a mais"
+    },
+    "noscript": {
+      "overview": "JS Questions Lab é uma biblioteca gratuita e de código aberto para prática de entrevistas de JavaScript, com {questions} perguntas, {runnable} trechos executáveis e {tagCount} áreas de tópicos. Ela é baseada nas perguntas originais de Lydia Hallie e adiciona prática com resposta prévia, explicações detalhadas, execução isolada de trechos, revisão do event loop e acompanhamento de progresso.",
+      "topicsAndFeatured": "Os principais tópicos incluem {topics}. Os pontos de partida em destaque incluem {featured}.",
+      "librarySuffix": "para ler cada pergunta, resposta e explicação.",
+      "runnerNote": "O executor interativo requer JavaScript, mas o índice da biblioteca de prática e as explicações das perguntas continuam legíveis sem ele."
     }
   },
   "dashboard": {
@@ -203,7 +210,23 @@
     "labelSaved": "Questões Salvas",
     "savedSub": "Questões que você reservou para revisão posterior.",
     "savedCount": "{count} salvas",
-    "viewAllSaved": "Ver todas as {count} salvas"
+    "viewAllSaved": "Ver todas as {count} salvas",
+    "masteryTitle": "Domínio por tópico",
+    "masterySubtitle": "Progrida em cada conceito de bloqueado a dominado.",
+    "masteryProgress": "{answered} de {total} questões tocadas",
+    "mastery": {
+      "locked": "Bloqueado",
+      "exploring": "Explorando",
+      "developing": "Em desenvolvimento",
+      "proficient": "Proficiente",
+      "mastered": "Dominado"
+    },
+    "browseAll": "Ver todas",
+    "dailyReviewTitle": "Revisão de hoje",
+    "dailyReviewEmpty": "Você está em dia. Continue praticando para crescer a fila de revisão.",
+    "dailyReviewCta": "Começar as revisões de hoje",
+    "xpLevelRequirement": "Faltam {count} XP para o nível {next} ({name})",
+    "xpLevelMax": "Nível máximo atingido"
   },
   "accountDashboard": {
     "eyebrow": "Conta",
@@ -215,7 +238,25 @@
     "syncTitle": "Identidade sincronizada",
     "syncBody": "Esta área privada é reservada para fluxos ligados à conta, como status de sincronização e acesso autenticado. Seu fluxo de aprendizado continua funcionando sem login.",
     "memberIdLabel": "ID do membro",
-    "memberIdUnavailable": "Indisponível"
+    "memberIdUnavailable": "Indisponível",
+    "displayNameTitle": "Nome no ranking",
+    "displayNameBody": "Este nome aparece no ranking público. Deixe em branco para permanecer anônimo até definir um.",
+    "displayNameLabel": "Nome de exibição",
+    "displayNamePlaceholder": "ex.: kitsune",
+    "displayNameSave": "Salvar",
+    "displayNameSaved": "Salvo",
+    "displayNameHint": "2–24 caracteres. Letras, números, espaços, _ . -",
+    "reviewTitle": "Revisões pendentes",
+    "reviewBody": "Entre nas revisões de repetição espaçada pelo hub de progresso. A sincronização mantém favoritos e tentativas em todos os dispositivos.",
+    "openReviews": "Abrir fila de revisão",
+    "leaderboardTitle": "Subir no ranking",
+    "leaderboardBody": "Praticar com login rende XP no ranking público. Convidados podem ver as classificações a qualquer momento.",
+    "openLeaderboard": "Ver ranking",
+    "savedTitle": "Perguntas salvas",
+    "savedBody": "Os favoritos sincronizam com a conta. Pratique-os no filtro Salvas da biblioteca ou no hub de progresso.",
+    "openSaved": "Explorar salvas",
+    "openPaths": "Explorar trilhas guiadas",
+    "displayNameFailed": "Não foi possível salvar o nome. Tente novamente."
   },
   "credits": {
     "label": "Créditos e Atribuição",
@@ -424,7 +465,41 @@
     "propagationReplayDesc": "Cada linha mostra o nó atual tratando o clique conforme o bubbling se move outward.",
     "clickToInspect": "Clique em um nó para inspecionar a saída do console propagado.",
     "clickable": "Clicável",
-    "resourcesHeader": "Referências"
+    "resourcesHeader": "Referências",
+    "runCode": "Executar código",
+    "running": "Executando...",
+    "correct": "Correto!",
+    "answerLabel": "Resposta: {option}",
+    "questionCode": "Código da questão",
+    "questionHtml": "HTML da questão",
+    "questionSnippet": "Trecho de código",
+    "runtimeInspectors": "Ferramentas de execução",
+    "runtimeInspectorsDesc": "Reproduza o loop de eventos ou acompanhe a execução passo a passo.",
+    "inspect": "Inspecionar",
+    "eventLoopReplay": "Reprodução do loop de eventos",
+    "eventLoopReplayDesc": "Acompanhe tarefas, microtarefas e saídas do console.",
+    "eventLoopReplayHint": "Confira a ordem das filas e a sequência de callbacks.",
+    "replay": "Reproduzir",
+    "visualDebugger": "Depurador visual",
+    "visualDebuggerDesc": "Inspecione expressões, mudanças nas filas e estados.",
+    "visualDebuggerHint": "Analise uma sequência inesperada passo a passo.",
+    "trace": "Rastreamento",
+    "needLowerTrace": "Precisa de mais detalhes?",
+    "jumpVisualDebugger": "Analise a mesma execução no depurador visual.",
+    "openVisualDebugger": "Abrir o depurador visual",
+    "openEventLoopReplay": "Abrir a reprodução do loop",
+    "eventLoopReplayDialogDesc": "Reproduza as macrotarefas e microtarefas registradas.",
+    "visualDebuggerDialogDesc": "Acompanhe as expressões, filas e registros passo a passo.",
+    "runFailed": "Falha na última execução: {error}",
+    "scratchpadHint": "Execute o código aqui ou teste uma cópia no bloco de notas.",
+    "domReplayBadge": "Reprodução do DOM",
+    "staticBadge": "Estático",
+    "tabPrompt": "Enunciado",
+    "tabCode": "Código",
+    "tabAnswer": "Resposta",
+    "reviewGradeHint": "Avalie o quanto você se lembrou para agendar a próxima revisão.",
+    "previousGrade": "Última avaliação: {grade}",
+    "tryAgain": "Tentar novamente"
   },
   "scratchpad": {
     "title": "Rascunho",
@@ -440,7 +515,15 @@
     "javaScript": "JavaScript",
     "output": "Saída",
     "keyboardShortcut": "Cmd/Ctrl + Enter",
-    "resetTooltip": "Limpar (⌘⇧⌫)"
+    "resetTooltip": "Limpar (⌘⇧⌫)",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "Não foi possível copiar para a área de transferência",
+    "export": "Exportar",
+    "downloaded": "scratchpad.js baixado",
+    "import": "Importar",
+    "imported": "Arquivo importado",
+    "importFailed": "Não foi possível importar o arquivo"
   },
   "debugger": {
     "visualizer": "Visualizador de execução JavaScript",
@@ -481,6 +564,28 @@
     "allTimeTitle": "Todos os Tempos",
     "resetsMonday": "Reseta às segundas",
     "empty": "Nenhuma entrada ainda. Seja o primeiro a ganhar XP!",
-    "you": "Você"
+    "you": "Você",
+    "guestCta": "Entre para reivindicar sua posição",
+    "guestCtaTitle": "Entre no placar",
+    "guestCtaBody": "Entre para ganhar XP, manter a sequência e aparecer no ranking semanal.",
+    "guestCtaButton": "Entrar para competir",
+    "streakLabel": "Sequência de {count} dias",
+    "proBadge": "Pro"
+  },
+  "paths": {
+    "eyebrow": "Trilhas guiadas",
+    "title": "Trilhas de prática",
+    "subtitle": "Siga uma sequência de tópicos em vez de navegar ao acaso.",
+    "start": "Começar trilha",
+    "questions": "{count} perguntas",
+    "progress": "{done}/{total} feitas",
+    "pathScopeTitle": "Escopo e closures",
+    "pathScopeDesc": "Construa uma base de escopo léxico, hoisting e closures.",
+    "pathPrototypesTitle": "Protótipos e objetos",
+    "pathPrototypesDesc": "Pratique cadeias de protótipo, identidade de objetos e herança.",
+    "pathAsyncTitle": "Assincronismo e loop de eventos",
+    "pathAsyncDesc": "Acompanhe promises, timers e o event loop com trechos executáveis.",
+    "pathArraysTitle": "Arrays e tipos",
+    "pathArraysDesc": "Afie métodos de array, coerção e peculiaridades de tipo das entrevistas."
   }
 }

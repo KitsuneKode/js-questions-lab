@@ -5,6 +5,7 @@
     "build": {
       "dependsOn": ["^build", "^typecheck"],
       "env": [
+        "VERCEL_ENV",
         "CLERK_SECRET_KEY",
         "NEXT_PUBLIC_SITE_URL",
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",

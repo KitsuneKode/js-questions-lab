@@ -94,7 +94,8 @@ export function MonacoCodeEditor({
 
       if (autoFocus) {
         // Defer one tick so the Sheet/Dialog animation doesn't steal focus back
-        setTimeout(() => editor.focus(), 50);
+        const timer = setTimeout(() => editor.focus(), 50);
+        editor.onDidDispose(() => clearTimeout(timer));
       }
 
       onEditorMount?.(editor);

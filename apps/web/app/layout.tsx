@@ -8,19 +8,19 @@ import { siteConfig } from '@/lib/site-config';
 import { cn } from '@/lib/utils';
 
 const robotoMono = Roboto_Mono({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500'],
+  subsets: ['latin'],
+  weight: 'variable',
   variable: '--font-roboto-mono',
 });
 
 const geist = Geist({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin'],
   weight: ['400', '500', '600'],
   variable: '--font-geist',
 });
 
 const bricolageGrotesque = Bricolage_Grotesque({
-  subsets: ['latin', 'latin-ext'],
+  subsets: ['latin'],
   weight: ['400', '600', '700'],
   variable: '--font-bricolage-grotesque',
 });

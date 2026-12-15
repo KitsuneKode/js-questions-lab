@@ -12,7 +12,8 @@
     "contact": "Contact",
     "shortcuts": "Raccourcis",
     "signIn": "Connexion",
-    "leaderboard": "Classement"
+    "leaderboard": "Classement",
+    "paths": "Parcours"
   },
   "questions": {
     "title": "Bibliothèque de questions",
@@ -141,6 +142,12 @@
       "patternsTitle": "30+ patterns React",
       "patternsSubtitle": "À partir de javascript-react-patterns de Lydia Hallie, transformés en défis interactifs.",
       "patternsMore": "+20 de plus"
+    },
+    "noscript": {
+      "overview": "JS Questions Lab est une bibliothèque gratuite et open source d'entraînement aux entretiens JavaScript, avec {questions} questions, {runnable} extraits exécutables et {tagCount} domaines. Elle repose sur les questions originales de Lydia Hallie et ajoute une pratique avec engagement de réponse, des explications détaillées, une exécution isolée des extraits, une révision de la boucle d'événements et un suivi de progression.",
+      "topicsAndFeatured": "Les thèmes principaux incluent {topics}. Les points de départ recommandés incluent {featured}.",
+      "librarySuffix": "pour lire chaque question, réponse et explication.",
+      "runnerNote": "L'exécuteur interactif nécessite JavaScript, mais l'index de la bibliothèque de pratique et les explications des questions restent lisibles sans lui."
     }
   },
   "dashboard": {
@@ -203,7 +210,23 @@
     "labelSaved": "Questions enregistrées",
     "savedSub": "Questions que vous avez mises de côté pour une révision ultérieure.",
     "savedCount": "{count} enregistrées",
-    "viewAllSaved": "Voir les {count} enregistrées"
+    "viewAllSaved": "Voir les {count} enregistrées",
+    "masteryTitle": "Maîtrise par thème",
+    "masterySubtitle": "Progressez sur chaque concept, du verrouillé au maîtrisé.",
+    "masteryProgress": "{answered} sur {total} questions abordées",
+    "mastery": {
+      "locked": "Verrouillé",
+      "exploring": "Exploration",
+      "developing": "En cours",
+      "proficient": "Compétent",
+      "mastered": "Maîtrisé"
+    },
+    "browseAll": "Tout parcourir",
+    "dailyReviewTitle": "Révisions du jour",
+    "dailyReviewEmpty": "Vous êtes à jour. Continuez à pratiquer pour alimenter votre file de révisions.",
+    "dailyReviewCta": "Commencer les révisions du jour",
+    "xpLevelRequirement": "Encore {count} XP pour atteindre le niveau {next} ({name})",
+    "xpLevelMax": "Niveau maximal atteint"
   },
   "accountDashboard": {
     "eyebrow": "Compte",
@@ -215,7 +238,25 @@
     "syncTitle": "Identité synchronisée",
     "syncBody": "Cette zone privée est réservée aux flux liés au compte, comme l'état de synchronisation et l'accès authentifié. Votre apprentissage fonctionne toujours sans connexion.",
     "memberIdLabel": "Identifiant membre",
-    "memberIdUnavailable": "Indisponible"
+    "memberIdUnavailable": "Indisponible",
+    "displayNameTitle": "Nom du classement",
+    "displayNameBody": "Ce nom apparaît sur le classement public. Laissez vide pour rester anonyme jusqu'à ce que vous en définissiez un.",
+    "displayNameLabel": "Nom affiché",
+    "displayNamePlaceholder": "ex. kitsune",
+    "displayNameSave": "Enregistrer",
+    "displayNameSaved": "Enregistré",
+    "displayNameHint": "2–24 caractères. Lettres, chiffres, espaces, _ . -",
+    "reviewTitle": "Révisions dues",
+    "reviewBody": "Lancez les révisions par répétition espacée depuis le hub de progression. La synchro conserve favoris et tentatives sur tous les appareils.",
+    "openReviews": "Ouvrir la file de révisions",
+    "leaderboardTitle": "Monter au classement",
+    "leaderboardBody": "La pratique connectée rapporte de l’XP sur le classement public. Les invités peuvent consulter le classement à tout moment.",
+    "openLeaderboard": "Voir le classement",
+    "savedTitle": "Questions enregistrées",
+    "savedBody": "Les favoris se synchronisent avec votre compte. Entraînez-vous via le filtre Enregistrées de la bibliothèque ou le hub de progression.",
+    "openSaved": "Parcourir les enregistrées",
+    "openPaths": "Parcourir les parcours guidés",
+    "displayNameFailed": "Impossible d’enregistrer le nom. Réessayez."
   },
   "credits": {
     "label": "Crédits et attribution",
@@ -424,7 +465,41 @@
     "propagationReplayDesc": "Chaque ligne montre le nœud actuel gérant le clic alors que le bubbling se déplace vers l'extérieur.",
     "clickToInspect": "Cliquez sur un nœud pour inspecter la sortie console propagée.",
     "clickable": "Cliquable",
-    "resourcesHeader": "Références"
+    "resourcesHeader": "Références",
+    "runCode": "Exécuter le code",
+    "running": "Exécution...",
+    "correct": "Correct !",
+    "answerLabel": "Réponse : {option}",
+    "questionCode": "Code de la question",
+    "questionHtml": "HTML de la question",
+    "questionSnippet": "Extrait de code",
+    "runtimeInspectors": "Outils d’exécution",
+    "runtimeInspectorsDesc": "Rejouez la boucle d’événements ou suivez l’exécution pas à pas.",
+    "inspect": "Inspecter",
+    "eventLoopReplay": "Relecture de la boucle d’événements",
+    "eventLoopReplayDesc": "Suivez les tâches, les microtâches et les sorties de la console.",
+    "eventLoopReplayHint": "Vérifiez l’ordre des files et des fonctions de rappel.",
+    "replay": "Rejouer",
+    "visualDebugger": "Débogueur visuel",
+    "visualDebuggerDesc": "Inspectez les expressions, les files et les états successifs.",
+    "visualDebuggerHint": "Analysez une séquence inattendue pas à pas.",
+    "trace": "Trace",
+    "needLowerTrace": "Besoin de plus de détails ?",
+    "jumpVisualDebugger": "Examinez cette exécution dans le débogueur visuel.",
+    "openVisualDebugger": "Ouvrir le débogueur visuel",
+    "openEventLoopReplay": "Rejouer la boucle d’événements",
+    "eventLoopReplayDialogDesc": "Rejouez les macrotâches et microtâches enregistrées.",
+    "visualDebuggerDialogDesc": "Suivez les expressions, les files et les journaux pas à pas.",
+    "runFailed": "Échec de la dernière exécution : {error}",
+    "scratchpadHint": "Exécutez le code ici ou testez une copie dans le bloc-notes.",
+    "domReplayBadge": "Relecture du DOM",
+    "staticBadge": "Statique",
+    "tabPrompt": "Énoncé",
+    "tabCode": "Code",
+    "tabAnswer": "Réponse",
+    "reviewGradeHint": "Évaluez votre réponse pour planifier la prochaine révision.",
+    "previousGrade": "Dernière évaluation : {grade}",
+    "tryAgain": "Réessayer"
   },
   "scratchpad": {
     "title": "Brouillon",
@@ -440,7 +515,15 @@
     "javaScript": "JavaScript",
     "output": "Sortie",
     "keyboardShortcut": "Cmd/Ctrl + Entrée",
-    "resetTooltip": "Réinitialiser (⌘⇧⌫)"
+    "resetTooltip": "Réinitialiser (⌘⇧⌫)",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyFailed": "Impossible de copier dans le presse-papiers",
+    "export": "Exporter",
+    "downloaded": "scratchpad.js téléchargé",
+    "import": "Importer",
+    "imported": "Fichier importé",
+    "importFailed": "Impossible d'importer le fichier"
   },
   "debugger": {
     "visualizer": "Visualiseur d'exécution JavaScript",
@@ -481,6 +564,28 @@
     "allTimeTitle": "Tous les temps",
     "resetsMonday": "Remis à zéro le lundi",
     "empty": "Aucune entrée pour le moment. Soyez le premier à gagner des XP !",
-    "you": "Vous"
+    "you": "Vous",
+    "guestCta": "Connectez-vous pour réclamer votre rang",
+    "guestCtaTitle": "Rejoindre le tableau",
+    "guestCtaBody": "Connectez-vous pour gagner de l’XP, garder votre série et apparaître au classement hebdomadaire.",
+    "guestCtaButton": "Se connecter pour compétir",
+    "streakLabel": "Série de {count} jours",
+    "proBadge": "Pro"
+  },
+  "paths": {
+    "eyebrow": "Parcours guidés",
+    "title": "Parcours d’entraînement",
+    "subtitle": "Suivez une séquence thématique plutôt que de parcourir au hasard.",
+    "start": "Démarrer le parcours",
+    "questions": "{count} questions",
+    "progress": "{done}/{total} faites",
+    "pathScopeTitle": "Portée et fermetures",
+    "pathScopeDesc": "Posez les bases du scope lexical, du hoisting et des closures.",
+    "pathPrototypesTitle": "Prototypes et objets",
+    "pathPrototypesDesc": "Pratiquez les chaînes de prototypes, l’identité des objets et l’héritage.",
+    "pathAsyncTitle": "Asynchronisme et boucle d’événements",
+    "pathAsyncDesc": "Suivez promises, timers et event loop avec des extraits exécutables.",
+    "pathArraysTitle": "Tableaux et types",
+    "pathArraysDesc": "Affûtez méthodes de tableau, coercition et bizarreries de types d’entretien."
   }
 }

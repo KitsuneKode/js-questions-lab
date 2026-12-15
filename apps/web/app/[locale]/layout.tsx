@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { NextIntlClientProvider } from 'next-intl';
-import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { JaFontLoader } from '@/components/i18n/ja-font-loader';
 import { SiteJsonLd } from '@/components/seo/site-json-ld';
 import { isValidLocale, LOCALE_DIRS, type LocaleCode, SUPPORTED_LOCALES } from '@/lib/i18n/config';
@@ -66,7 +65,6 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
     notFound();
   }
 
-  const messages = await getMessages();
   const dir = LOCALE_DIRS[locale as LocaleCode];
   const isJapanese = locale === 'ja';
 
@@ -78,7 +76,7 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
     >
       <JaFontLoader locale={locale} />
       <SiteJsonLd />
-      <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+      {children}
     </div>
   );
 }

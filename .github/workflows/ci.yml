@@ -224,7 +224,7 @@ jobs:
 
   e2e:
     name: E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [changes]
     if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.metadata_only != 'true'
     timeout-minutes: 25

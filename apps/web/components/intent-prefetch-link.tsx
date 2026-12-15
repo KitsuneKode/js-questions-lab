@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const INTENT_PREFETCH_DELAY_MS = 80;
-const prefetchedHrefs = new Set<string>();
 
 type IntentPrefetchLinkProps = Omit<
   React.ComponentPropsWithoutRef<typeof Link>,
@@ -23,26 +22,17 @@ export function IntentPrefetchLink({
   ...props
 }: IntentPrefetchLinkProps) {
   const router = useRouter();
-  const timerRef = useRef<number | null>(null);
+  const [intent, setIntent] = useState<string | null>(null);
+  const lastPrefetch = useRef<string | null>(null);
 
-  const clearScheduledPrefetch = () => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  };
-
-  const schedulePrefetch = () => {
-    if (prefetchedHrefs.has(href) || timerRef.current !== null) {
-      return;
-    }
-
-    timerRef.current = window.setTimeout(() => {
-      prefetchedHrefs.add(href);
+  useEffect(() => {
+    if (intent !== href || lastPrefetch.current === href) return;
+    const timer = window.setTimeout(() => {
+      lastPrefetch.current = href;
       router.prefetch(href);
-      timerRef.current = null;
     }, INTENT_PREFETCH_DELAY_MS);
-  };
+    return () => window.clearTimeout(timer);
+  }, [href, intent, router]);
 
   return (
     <Link
@@ -51,19 +41,19 @@ export function IntentPrefetchLink({
       prefetch={false}
       onMouseEnter={(event) => {
         onMouseEnter?.(event);
-        schedulePrefetch();
+        setIntent(href);
       }}
       onMouseLeave={(event) => {
         onMouseLeave?.(event);
-        clearScheduledPrefetch();
+        setIntent(null);
       }}
       onFocus={(event) => {
         onFocus?.(event);
-        schedulePrefetch();
+        setIntent(href);
       }}
       onBlur={(event) => {
         onBlur?.(event);
-        clearScheduledPrefetch();
+        setIntent(null);
       }}
     />
   );

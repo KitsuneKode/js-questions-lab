@@ -1,9 +1,10 @@
 // Base timeline types (used by simple timeline view)
-export type TimelineKind = 'sync' | 'macro' | 'micro' | 'output';
-export type TimelinePhase = 'enqueue' | 'start' | 'end' | 'instant';
+export type TimelineKind = 'sync' | 'macro' | 'micro' | 'output' | 'raf';
+export type TimelinePhase = 'enqueue' | 'cancel' | 'start' | 'end' | 'instant';
 
 export interface TimelineEvent {
   id: number;
+  taskId?: number;
   at: number;
   kind: TimelineKind;
   phase: TimelinePhase;
@@ -11,7 +12,7 @@ export interface TimelineEvent {
 }
 
 // Enhanced timeline types (used by Visual Debugger)
-export type EnhancedTimelineKind = TimelineKind | 'scope' | 'raf';
+export type EnhancedTimelineKind = TimelineKind | 'scope';
 export type EnhancedTimelinePhase = TimelinePhase | 'enter' | 'exit';
 
 export interface SourceLocation {
@@ -49,6 +50,7 @@ export interface ApiMeta {
 
 export interface EnhancedTimelineEvent {
   id: number;
+  taskId?: number;
   at: number;
   kind: EnhancedTimelineKind;
   phase: EnhancedTimelinePhase;

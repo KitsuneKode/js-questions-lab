@@ -6,6 +6,7 @@ import { useCallback, useEffect } from 'react';
 type OptionKey = 'A' | 'B' | 'C' | 'D';
 
 interface UseQuestionKeyboardOptions {
+  disabled?: boolean;
   isAnswered: boolean;
   options: { key: string }[];
   prevHref: string | null;
@@ -41,6 +42,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 export function useQuestionKeyboard({
+  disabled,
   isAnswered,
   options,
   prevHref,
@@ -123,7 +125,8 @@ export function useQuestionKeyboard({
   );
 
   useEffect(() => {
+    if (disabled) return;
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [handler]);
+  }, [disabled, handler]);
 }

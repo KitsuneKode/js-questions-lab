@@ -4,6 +4,7 @@ import { cache } from 'react';
 import type {
   LocaleIndex,
   QuestionDiscoveryItem,
+  QuestionPreview,
   QuestionRecord,
   QuestionResource,
   QuestionSummary,
@@ -19,14 +20,14 @@ import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/i18n/config';
  * Two candidate roots: running from within apps/web (dev/build) or from repo
  * root (e.g. tests). Probes both and returns the first that contains the file.
  */
-const DATA_ROOTS = [
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), 'content', 'generated'),
-  path.resolve(/* turbopackIgnore: true */ process.cwd(), '..', '..', 'content', 'generated'),
+const CONTENT_ROOTS = [
+  path.resolve(/* turbopackIgnore: true */ process.cwd(), 'content'),
+  path.resolve(/* turbopackIgnore: true */ process.cwd(), '..', '..', 'content'),
 ];
 
 function resolveGeneratedFile(relativePath: string): string | null {
-  for (const root of DATA_ROOTS) {
-    const candidate = path.join(root, relativePath);
+  for (const root of CONTENT_ROOTS) {
+    const candidate = path.join(root, 'generated', relativePath);
     if (fs.existsSync(candidate)) return candidate;
   }
   return null;
@@ -62,12 +63,16 @@ function stripMarkdownToText(markdown: string): string {
     .trim();
 }
 
-function getPreviewCode(question: QuestionRecord): string {
-  return question.codeBlocks[0]?.code.split('\n').slice(0, 3).join('\n') ?? '';
+function toQuestionPreview(question: QuestionRecord): QuestionPreview {
+  const lines = question.codeBlocks[0]?.code.split('\n') ?? [];
+  return {
+    ...toQuestionSummary(question),
+    previewCode: lines.slice(0, 3).join('\n'),
+    ...(lines.length > 3 && { previewTruncated: true }),
+  };
 }
 
 function toQuestionDiscoveryItem(question: QuestionRecord): QuestionDiscoveryItem {
-  const summary = toQuestionSummary(question);
   const textParts = [
     question.title,
     question.tags.join(' '),
@@ -79,9 +84,8 @@ function toQuestionDiscoveryItem(question: QuestionRecord): QuestionDiscoveryIte
     .toLowerCase();
 
   return {
-    ...summary,
+    ...toQuestionPreview(question),
     searchText: textParts,
-    previewCode: getPreviewCode(question),
   };
 }
 
@@ -95,8 +99,8 @@ function toQuestionDiscoveryItem(question: QuestionRecord): QuestionDiscoveryIte
  */
 const getResourcesMap = cache((): Record<string, QuestionResource[]> => {
   // Resolve from repo root, not generated/ subdir
-  for (const root of DATA_ROOTS.map((r) => path.resolve(r, '..', '..'))) {
-    const candidate = path.join(root, 'content', 'resources.json');
+  for (const root of CONTENT_ROOTS) {
+    const candidate = path.join(root, 'resources.json');
     if (fs.existsSync(candidate)) {
       return JSON.parse(fs.readFileSync(candidate, 'utf8')) as Record<string, QuestionResource[]>;
     }
@@ -166,6 +170,10 @@ export const getQuestionSummaries = cache(
   },
 );
 
+export const getQuestionPreviews = cache((locale: LocaleCode = DEFAULT_LOCALE): QuestionPreview[] =>
+  getQuestions(locale).map(toQuestionPreview),
+);
+
 export const getQuestionDiscoveryIndex = cache(
   (locale: LocaleCode = DEFAULT_LOCALE): QuestionDiscoveryItem[] => {
     return getQuestions(locale).map(toQuestionDiscoveryItem);
@@ -173,7 +181,7 @@ export const getQuestionDiscoveryIndex = cache(
 );
 
 export const getRelatedQuestions = cache(
-  (locale: LocaleCode = DEFAULT_LOCALE, question: QuestionRecord, limit = 3): QuestionRecord[] => {
+  (locale: LocaleCode = DEFAULT_LOCALE, question: QuestionRecord, limit = 3): QuestionPreview[] => {
     const all = getQuestions(locale);
     return all
       .filter((q) => q.id !== question.id)
@@ -184,6 +192,6 @@ export const getRelatedQuestions = cache(
       .filter((item) => item.commonTagsCount > 0)
       .sort((a, b) => b.commonTagsCount - a.commonTagsCount)
       .slice(0, limit)
-      .map((item) => item.q);
+      .map((item) => toQuestionPreview(item.q));
   },
 );

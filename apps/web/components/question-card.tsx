@@ -8,11 +8,11 @@ import {
 import { useTranslations } from 'next-intl';
 import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { Badge } from '@/components/ui/badge';
-import type { QuestionDiscoveryItem, QuestionRecord, QuestionSummary } from '@/lib/content/types';
+import type { QuestionPreview, QuestionRecord, QuestionSummary } from '@/lib/content/types';
 import { useQuestionProgress } from '@/lib/progress/use-question-progress';
 import { cn } from '@/lib/utils';
 
-type QuestionCardQuestion = QuestionRecord | QuestionSummary | QuestionDiscoveryItem;
+type QuestionCardQuestion = QuestionRecord | QuestionSummary | QuestionPreview;
 
 interface QuestionCardProps {
   question: QuestionCardQuestion;
@@ -45,7 +45,8 @@ export function QuestionCard({ question, locale, isHovered, href }: QuestionCard
         ? (question.codeBlocks[0]?.code ?? '')
         : '';
   const codeLines = previewCode.split('\n').slice(0, 3);
-  const showEllipsis = previewCode.split('\n').length > 3;
+  const showEllipsis =
+    'previewCode' in question ? question.previewTruncated : previewCode.split('\n').length > 3;
 
   return (
     <IntentPrefetchLink

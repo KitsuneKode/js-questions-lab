@@ -5,6 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const terminalLogKeys = new WeakMap<object, string>();
 let terminalLogKeySeed = 0;
 
+const mockSearchParams = vi.hoisted(() => ({
+  value: new URLSearchParams(),
+}));
+const history = vi.hoisted(() => ({
+  attempts: [] as { selected: string; status: string; attemptedAt: string }[],
+}));
+const isMdUp = vi.hoisted(() => ({ value: true }));
+
 function getTerminalLogKey(log: { content: string }) {
   const existingKey = terminalLogKeys.get(log);
   if (existingKey) {
@@ -22,7 +30,7 @@ vi.mock('next/navigation', () => ({
     prefetch: vi.fn(),
     push: vi.fn(),
   }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => mockSearchParams.value,
 }));
 
 vi.mock('next-intl', () => ({
@@ -38,10 +46,6 @@ vi.mock('motion/react', () => ({
 
 vi.mock('streamdown', () => ({
   Streamdown: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/components/editor/monaco-code-editor', () => ({
-  MonacoCodeEditor: ({ value }: { value: string }) => <pre>{value}</pre>,
 }));
 
 vi.mock('@/components/ide/dom-event-simulator', () => ({
@@ -168,15 +172,6 @@ vi.mock('@/components/visualization/visual-debugger', () => ({
   VisualDebugger: () => <div>visual-debugger</div>,
 }));
 
-vi.mock('@/lib/content/query', () => ({
-  applyServerFilters: (items: unknown[]) => items,
-  applyStatusFilter: (items: unknown[]) => items,
-  buildQuestionScopeQuery: () => '',
-  parseQuestionScope: () => ({
-    status: 'all',
-  }),
-}));
-
 vi.mock('@/lib/keyboard/use-question-keyboard', () => ({
   useQuestionKeyboard: () => {},
 }));
@@ -221,11 +216,16 @@ vi.mock('@/lib/progress/section-progress-store', () => {
 
 vi.mock('@/lib/progress/use-question-progress', () => ({
   useQuestionProgress: () => ({
-    item: { bookmarked: false },
+    ready: true,
+    item: { bookmarked: false, attempts: history.attempts },
     saveAttempt: vi.fn(),
     toggleBookmark: vi.fn(),
     saveSelfGrade: vi.fn(),
   }),
+}));
+
+vi.mock('@/lib/hooks/use-media-query', () => ({
+  useIsMdUp: () => isMdUp.value,
 }));
 
 vi.mock('@/lib/run/sandbox', () => ({
@@ -281,6 +281,9 @@ for (let i = 0; i < 3; i++) {
 
 describe('QuestionIDEClient autorun', () => {
   beforeEach(() => {
+    mockSearchParams.value = new URLSearchParams();
+    isMdUp.value = true;
+    history.attempts = [];
     runJavaScriptMock.mockReset();
     runJavaScriptMock.mockResolvedValue({
       logs: ['3', '3', '3', '0', '1', '2'],
@@ -321,5 +324,37 @@ describe('QuestionIDEClient autorun', () => {
     expect(runJavaScriptMock).toHaveBeenCalledWith(baseQuestion.codeBlocks[0]?.code, {
       enableTracing: true,
     });
+  });
+
+  it('starts review with a fresh attempt and emphasizes grading after answering', async () => {
+    mockSearchParams.value = new URLSearchParams('status=review');
+    history.attempts = [
+      { selected: 'A', status: 'incorrect', attemptedAt: '2026-01-01T00:00:00.000Z' },
+    ];
+
+    render(<QuestionIDEClient question={baseQuestion} locale="en" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /3 3 3 and 0 1 2/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('reviewGradeHint')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('button', { name: 'gradeHard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'gradeGood' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'gradeEasy' })).toBeInTheDocument();
+  });
+
+  it('shows the error-type select after an incorrect mobile answer', async () => {
+    isMdUp.value = false;
+    render(<QuestionIDEClient question={baseQuestion} locale="en" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /0 1 2 and 0 1 2/i }));
+
+    await waitFor(() => {
+      expect(document.getElementById('mobile-error-type-select')).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('button', { name: 'gradeHard' })).toBeDisabled();
   });
 });

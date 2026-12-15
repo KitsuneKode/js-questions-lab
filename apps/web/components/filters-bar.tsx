@@ -7,20 +7,12 @@ import {
   IconSearch as Search,
   IconX as X,
 } from '@tabler/icons-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SectionProgressTracker } from '@/components/section-progress-tracker';
 import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import {
   Dialog,
   DialogContent,
@@ -29,10 +21,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { buildQuestionScopeQuery, type ListingStatus } from '@/lib/content/query';
-import type { QuestionDiscoveryItem } from '@/lib/content/types';
+import type { QuestionPreview } from '@/lib/content/types';
+import type { useQuestionSearch } from '@/lib/content/use-question-search';
 import { useFilterPending } from '@/lib/filters/filter-pending-context';
 import { useProgress } from '@/lib/progress/progress-context';
 import { cn } from '@/lib/utils';
+
+const QuestionSearchDialog = dynamic(() => import('@/components/question-search-dialog'));
 
 const difficultyLabelKeys = {
   beginner: 'filters.beginner',
@@ -45,11 +40,14 @@ interface FiltersBarProps {
   selectedTags?: string[];
   selectedTag?: string;
   search: string;
+  open: boolean;
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  searchIndex: ReturnType<typeof useQuestionSearch>;
   runnable: string;
   status: string;
   difficulties?: string[];
   difficulty?: string;
-  allQuestions: QuestionDiscoveryItem[];
+  allQuestions: QuestionPreview[];
   locale: string;
 }
 
@@ -58,6 +56,9 @@ export function FiltersBar({
   selectedTags,
   selectedTag,
   search,
+  open,
+  setOpen,
+  searchIndex,
   runnable,
   status,
   difficulties,
@@ -95,7 +96,6 @@ export function FiltersBar({
     setActiveDifficulties(difficulties?.length ? difficulties : difficulty ? [difficulty] : []);
   }, [difficulties, difficulty]);
 
-  const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(search);
   const [showAllTags, setShowAllTags] = useState(false);
 
@@ -109,10 +109,15 @@ export function FiltersBar({
     };
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
-  }, []);
+  }, [setOpen]);
   const [progressOpen, setProgressOpen] = useState(false);
   const normalizedStatus: ListingStatus =
-    status === 'answered' || status === 'unanswered' || status === 'bookmarked' ? status : 'all';
+    status === 'answered' ||
+    status === 'unanswered' ||
+    status === 'bookmarked' ||
+    status === 'review'
+      ? status
+      : 'all';
 
   const { state: progressState } = useProgress();
   const bookmarkedCount = useMemo(
@@ -171,9 +176,12 @@ export function FiltersBar({
   // Calculate question counts per tag
   const questionCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    tags.forEach((tag) => {
-      counts[tag] = allQuestions.filter((q) => q.tags.includes(tag)).length;
-    });
+    for (const tag of tags) counts[tag] = 0;
+    for (const question of allQuestions) {
+      for (const tag of question.tags) {
+        if (Object.hasOwn(counts, tag)) counts[tag] += 1;
+      }
+    }
     return counts;
   }, [tags, allQuestions]);
 
@@ -341,54 +349,19 @@ export function FiltersBar({
             </kbd>
           </button>
 
-          <CommandDialog open={open} onOpenChange={setOpen}>
-            <Command className="flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-popover shadow-2xl">
-              <CommandInput
-                placeholder={t('filters.searchPlaceholder')}
-                value={inputValue}
-                onValueChange={setInputValue}
-              />
-              <CommandList className="h-[400px]">
-                <CommandEmpty>{t('filters.noResults')}</CommandEmpty>
-                <CommandGroup heading={t('filters.groupQuestions')}>
-                  {allQuestions
-                    .filter(
-                      (q) =>
-                        q.searchText.includes((inputValue || '').toLowerCase()) ||
-                        q.id === Number(inputValue),
-                    )
-                    .slice(0, 10)
-                    .map((q) => (
-                      <CommandItem
-                        key={q.id}
-                        onSelect={() => {
-                          setOpen(false);
-                          router.push(
-                            `/${locale}/questions/${q.id}${detailQuery ? `?${detailQuery}` : ''}`,
-                          );
-                        }}
-                        className="flex cursor-pointer items-center justify-between py-3 transition-colors hover:bg-muted/50"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono text-[10px] text-tertiary">#{q.id}</span>
-                          <span className="text-sm font-medium text-foreground">{q.title}</span>
-                        </div>
-                        <div className="flex gap-2">
-                          {q.tags.slice(0, 2).map((t) => (
-                            <span
-                              key={t}
-                              className="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-tertiary"
-                            >
-                              {t}
-                            </span>
-                          ))}
-                        </div>
-                      </CommandItem>
-                    ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </CommandDialog>
+          {open && (
+            <QuestionSearchDialog
+              open={open}
+              setOpen={setOpen}
+              inputValue={inputValue}
+              setInputValue={setInputValue}
+              allQuestions={allQuestions}
+              searchIndex={searchIndex}
+              onSelect={(id) =>
+                router.push(`/${locale}/questions/${id}${detailQuery ? `?${detailQuery}` : ''}`)
+              }
+            />
+          )}
 
           {/* Difficulty Multi-Select */}
           <div className="flex items-center gap-1.5 bg-surface border border-border-subtle rounded-lg p-1">

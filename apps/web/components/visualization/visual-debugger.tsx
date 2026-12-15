@@ -22,6 +22,7 @@ const SPRING_TRANSITION = { type: 'spring', bounce: 0.15, duration: 0.4 } as con
 
 interface VisualDebuggerProps {
   code: string;
+  source?: React.ReactNode;
   enhancedTimeline: EnhancedTimelineEvent[];
   logs?: string[];
   className?: string;
@@ -29,6 +30,7 @@ interface VisualDebuggerProps {
 
 export function VisualDebugger({
   code,
+  source,
   enhancedTimeline,
   logs = [],
   className,
@@ -181,6 +183,7 @@ export function VisualDebugger({
             {/* Code Panel */}
             <DebuggerCodePanel
               code={code}
+              source={source}
               currentLine={currentStep.currentLine}
               className="lg:w-[48%]"
             />

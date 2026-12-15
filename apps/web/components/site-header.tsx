@@ -2,14 +2,13 @@
 
 import { IconCheck, IconMenu2, IconTerminal2, IconWorld, IconX } from '@tabler/icons-react';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useEffect, useRef, useState } from 'react';
-
 import { AuthControls } from '@/components/auth-controls';
 import { BrandMark } from '@/components/brand-mark';
 import { ReviewBadge } from '@/components/dashboard/review-badge';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { useKeyboardShortcuts } from '@/components/keyboard-shortcuts-modal';
 import { useScratchpad } from '@/components/scratchpad/scratchpad-context';
 import { Button } from '@/components/ui/button';
@@ -19,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { isQuestionDetailPath, nextScrollHideState } from '@/lib/chrome/scroll-hide';
 import {
   DEFAULT_LOCALE,
   LOCALE_LABELS,
@@ -34,11 +34,21 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { scrollY } = useScroll();
-  const [hidden, setHidden] = useState(false);
+  const isQuestionDetail = isQuestionDetailPath(pathname);
+  const [hidden, setHidden] = useState(isQuestionDetail);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const lastYRef = useRef(0);
+  const hiddenRef = useRef(isQuestionDetail);
   const { openScratchpad } = useScratchpad();
   const { KeyboardShortcutsTrigger } = useKeyboardShortcuts();
+
+  // Keep chrome hidden when landing on / leaving a question detail route
+  useEffect(() => {
+    const next = isQuestionDetail;
+    hiddenRef.current = next;
+    setHidden(next);
+    lastYRef.current = scrollY.get();
+  }, [isQuestionDetail, scrollY]);
 
   // Global K key shortcut for scratchpad (works everywhere except when typing)
   useEffect(() => {
@@ -76,6 +86,7 @@ export function SiteHeader() {
 
   const navLinks = [
     { href: withLocale(locale, siteLinks.questions), label: t('questions'), badge: false },
+    { href: withLocale(locale, siteLinks.paths), label: t('paths'), badge: false },
     { href: withLocale(locale, siteLinks.progress), label: t('progress'), badge: true },
     { href: withLocale(locale, siteLinks.leaderboard), label: t('leaderboard'), badge: false },
     { href: withLocale(locale, siteLinks.credits), label: t('credits'), badge: false },
@@ -83,12 +94,16 @@ export function SiteHeader() {
   ];
 
   useMotionValueEvent(scrollY, 'change', (latest) => {
-    if (latest > lastYRef.current && latest > 100) {
-      setHidden(true);
-    } else {
-      setHidden(false);
+    const next = nextScrollHideState(
+      latest,
+      { hidden: hiddenRef.current, lastY: lastYRef.current },
+      { isQuestionDetail },
+    );
+    lastYRef.current = next.lastY;
+    if (next.hidden !== hiddenRef.current) {
+      hiddenRef.current = next.hidden;
+      setHidden(next.hidden);
     }
-    lastYRef.current = latest;
   });
 
   const handleLocaleSwitch = (targetLocale: LocaleCode) => {
@@ -110,18 +125,18 @@ export function SiteHeader() {
           className="pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full border border-border/50 px-4 shadow-sm sm:px-5"
           style={{ backdropFilter: 'blur(16px)', background: 'rgba(9, 9, 11, 0.8)' }}
         >
-          <Link
+          <IntentPrefetchLink
             href={withLocale(locale, '/')}
             className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <BrandMark compact />
-          </Link>
+          </IntentPrefetchLink>
 
           <nav className="hidden items-center gap-7 md:flex">
             {navLinks.map((link) => {
               const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
               return (
-                <Link
+                <IntentPrefetchLink
                   key={link.href}
                   href={link.href}
                   className={cn(
@@ -139,7 +154,7 @@ export function SiteHeader() {
                       transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
                     />
                   ) : null}
-                </Link>
+                </IntentPrefetchLink>
               );
             })}
           </nav>
@@ -216,13 +231,13 @@ export function SiteHeader() {
             className="fixed inset-0 z-[60] flex flex-col bg-background/95 px-6 py-8 backdrop-blur-xl"
           >
             <div className="mb-12 flex items-center justify-between">
-              <Link
+              <IntentPrefetchLink
                 href={withLocale(locale, '/')}
                 className="outline-none"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <BrandMark />
-              </Link>
+              </IntentPrefetchLink>
               <Button
                 variant="ghost"
                 className="text-muted-foreground transition-colors hover:text-foreground"
@@ -237,7 +252,7 @@ export function SiteHeader() {
               {navLinks.map((link) => {
                 const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
                 return (
-                  <Link
+                  <IntentPrefetchLink
                     key={link.href}
                     href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
@@ -247,7 +262,7 @@ export function SiteHeader() {
                     )}
                   >
                     {link.label}
-                  </Link>
+                  </IntentPrefetchLink>
                 );
               })}
               <Button

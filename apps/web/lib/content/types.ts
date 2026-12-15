@@ -64,9 +64,13 @@ export interface QuestionSummary {
   runnable: boolean;
 }
 
-export interface QuestionDiscoveryItem extends QuestionSummary {
-  searchText: string;
+export interface QuestionPreview extends QuestionSummary {
   previewCode: string;
+  previewTruncated?: boolean;
+}
+
+export interface QuestionDiscoveryItem extends QuestionPreview {
+  searchText: string;
 }
 
 export interface TranslationEntry {

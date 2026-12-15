@@ -162,6 +162,7 @@ const LANE_THEME: Record<
 
 const CHIP_THEME: Record<ReplayTone, string> = {
   sync: 'border-slate-500/30 bg-slate-500/10 text-slate-200',
+  raf: 'border-sky-500/30 bg-sky-500/10 text-sky-200',
   macro: 'border-orange-500/30 bg-orange-500/10 text-orange-200',
   micro: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
   output: 'border-lime-500/30 bg-lime-500/10 text-lime-200',
@@ -244,6 +245,16 @@ function describeEvent(
 ): Pick<ReplayStep, 'lane' | 'title' | 'caption' | 'badge' | 'durationMs'> {
   const prettyLabel = normalizeLabel(event.label);
 
+  if (event.phase === 'cancel') {
+    return {
+      title: `${prettyLabel} cancelled`,
+      caption: 'The pending callback was removed before it could run.',
+      durationMs: 800,
+      lane: 'web-apis',
+      badge: t('badgeTask'),
+    };
+  }
+
   if (event.kind === 'sync' && event.phase === 'start') {
     return {
       lane: 'call-stack',
@@ -294,13 +305,23 @@ function describeEvent(
     };
   }
 
-  if (event.kind === 'macro' && event.phase === 'enqueue') {
+  if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'enqueue') {
     return {
       lane: 'web-apis',
       title: `${prettyLabel} registered in Web APIs`,
       caption: 'Timer or external API is handed off to the browser environment.',
       badge: t('badgeTask'),
       durationMs: 1150,
+    };
+  }
+
+  if (event.kind === 'raf' && event.phase === 'start') {
+    return {
+      lane: 'call-stack',
+      title: 'Animation frame callback',
+      caption: 'The callback runs before the next simulated repaint.',
+      badge: t('badgeTask'),
+      durationMs: 1000,
     };
   }
 
@@ -315,7 +336,7 @@ function describeEvent(
     };
   }
 
-  if (event.kind === 'macro' && event.phase === 'end') {
+  if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'end') {
     return {
       lane: 'call-stack',
       title: `${prettyLabel} completes`,
@@ -339,7 +360,7 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
     return [];
   }
 
-  const orderedEvents = [...events].sort((a, b) => a.at - b.at);
+  const orderedEvents = [...events].sort((a, b) => a.id - b.id);
   const minAt = orderedEvents[0].at;
   const pendingMicro = new Map<string, string[]>();
   const activeMicro = new Map<string, string>();
@@ -354,6 +375,7 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
 
     const meta = describeEvent(event, t);
     const prettyLabel = normalizeLabel(event.label);
+    const taskKey = event.taskId === undefined ? event.label : String(event.taskId);
 
     if (event.kind === 'sync' && event.phase === 'start') {
       snapshot.callStack = [
@@ -368,7 +390,7 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
 
     if (event.kind === 'micro' && event.phase === 'enqueue') {
       const tokenId = `micro-${event.id}`;
-      pushPending(pendingMicro, event.label, tokenId);
+      pushPending(pendingMicro, taskKey, tokenId);
       snapshot.microtaskQueue = [
         ...snapshot.microtaskQueue,
         { id: tokenId, label: prettyLabel, tone: 'micro' },
@@ -376,8 +398,8 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
     }
 
     if (event.kind === 'micro' && event.phase === 'start') {
-      const tokenId = shiftPending(pendingMicro, event.label) ?? `micro-active-${event.id}`;
-      activeMicro.set(event.label, tokenId);
+      const tokenId = shiftPending(pendingMicro, taskKey) ?? `micro-active-${event.id}`;
+      activeMicro.set(taskKey, tokenId);
       snapshot.microtaskQueue = removeChipById(snapshot.microtaskQueue, tokenId);
       snapshot.callStack = [
         ...snapshot.callStack,
@@ -386,33 +408,41 @@ function buildReplaySteps(events: TimelineEvent[], t: TFunction): ReplayStep[] {
     }
 
     if (event.kind === 'micro' && event.phase === 'end') {
-      const tokenId = activeMicro.get(event.label);
+      const tokenId = activeMicro.get(taskKey);
       snapshot.callStack = removeChipById(snapshot.callStack, tokenId);
-      activeMicro.delete(event.label);
+      activeMicro.delete(taskKey);
     }
 
-    if (event.kind === 'macro' && event.phase === 'enqueue') {
+    if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'enqueue') {
       const tokenId = `macro-${event.id}`;
-      pushPending(pendingMacro, event.label, tokenId);
-      snapshot.webApis = [...snapshot.webApis, { id: tokenId, label: prettyLabel, tone: 'macro' }];
-    }
-
-    if (event.kind === 'macro' && event.phase === 'start') {
-      const tokenId = shiftPending(pendingMacro, event.label) ?? `macro-active-${event.id}`;
-      activeMacro.set(event.label, tokenId);
-      snapshot.webApis = removeChipById(snapshot.webApis, tokenId);
-      snapshot.taskQueue = [{ id: tokenId, label: prettyLabel, tone: 'macro' }];
-      snapshot.callStack = [
-        ...snapshot.callStack,
-        { id: tokenId, label: prettyLabel, tone: 'macro' },
+      pushPending(pendingMacro, taskKey, tokenId);
+      snapshot.webApis = [
+        ...snapshot.webApis,
+        { id: tokenId, label: prettyLabel, tone: event.kind },
       ];
     }
 
-    if (event.kind === 'macro' && event.phase === 'end') {
-      const tokenId = activeMacro.get(event.label);
+    if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'cancel') {
+      snapshot.webApis = removeChipById(snapshot.webApis, shiftPending(pendingMacro, taskKey));
+    }
+
+    if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'start') {
+      const tokenId = shiftPending(pendingMacro, taskKey) ?? `macro-active-${event.id}`;
+      activeMacro.set(taskKey, tokenId);
+      snapshot.webApis = removeChipById(snapshot.webApis, tokenId);
+      if (event.kind === 'macro')
+        snapshot.taskQueue = [{ id: tokenId, label: prettyLabel, tone: event.kind }];
+      snapshot.callStack = [
+        ...snapshot.callStack,
+        { id: tokenId, label: prettyLabel, tone: event.kind },
+      ];
+    }
+
+    if ((event.kind === 'macro' || event.kind === 'raf') && event.phase === 'end') {
+      const tokenId = activeMacro.get(taskKey);
       snapshot.callStack = removeChipById(snapshot.callStack, tokenId);
       snapshot.taskQueue = removeChipById(snapshot.taskQueue, tokenId);
-      activeMacro.delete(event.label);
+      activeMacro.delete(taskKey);
     }
 
     if (event.kind === 'output' && event.phase === 'instant') {

@@ -28,4 +28,4 @@ The Visual Debugger is a production-ready expression-level JavaScript execution 
 ## Debugging Tips
 
 - If visualization doesn't update, confirm worker emits `enhanced-timeline` message and check `replay-engine.ts` step generation logic.
-- If Monaco highlighting breaks, inspect CSS classes `.debugger-active-line` and `.debugger-active-glyph`.
+- The debugger reuses the server-rendered Shiki snippet. For line highlighting, compare the replay step's one-based `currentLine` with the `pre code > .line` elements inside the debugger. Only the active line should have `aria-current="step"`. The scratchpad still uses Monaco.

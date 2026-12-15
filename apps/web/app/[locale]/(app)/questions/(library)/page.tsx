@@ -5,11 +5,7 @@ import { Container } from '@/components/container';
 import { NextRecommendedBanner } from '@/components/next-recommended-banner';
 import { QuestionsClientWrapper } from '@/components/questions-client-wrapper';
 import { QuestionsLibrarySectionSkeleton } from '@/components/questions-library-section-skeleton';
-import {
-  getManifest,
-  getQuestionDiscoveryIndex,
-  getQuestionSummaries,
-} from '@/lib/content/loaders';
+import { getManifest, getQuestionPreviews } from '@/lib/content/loaders';
 import type { LocaleCode } from '@/lib/i18n/config';
 import { getAlternateLanguages, getCanonicalUrl } from '@/lib/seo/config';
 import { siteConfig } from '@/lib/site-config';
@@ -32,6 +28,9 @@ export async function generateMetadata({
     alternates: {
       canonical: canonicalUrl,
       languages: alternateLanguages,
+      types: {
+        'text/markdown': `${canonicalUrl}.md`,
+      },
     },
     openGraph: {
       title: `${t('title')} | ${siteConfig.name}`,
@@ -53,8 +52,7 @@ export default async function QuestionsPage({
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'questions' });
 
-  const allQuestions = getQuestionDiscoveryIndex(locale);
-  const questionSummaries = getQuestionSummaries(locale);
+  const allQuestions = getQuestionPreviews(locale);
   const manifest = getManifest(locale);
 
   return (
@@ -65,7 +63,7 @@ export default async function QuestionsPage({
           <header className="space-y-8">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary shadow-[0_0_15px_rgba(245,158,11,0.1)]">
               <span className="uppercase tracking-widest font-bold">
-                {t('count', { count: questionSummaries.length })}
+                {t('count', { count: allQuestions.length })}
               </span>
             </div>
             <h1 className="font-display text-5xl font-normal leading-[1.05] tracking-tight text-foreground sm:text-6xl md:text-7xl lg:text-[clamp(3rem,2rem+3vw,4.5rem)]">
@@ -75,7 +73,7 @@ export default async function QuestionsPage({
           </header>
 
           {/* Recommended Banner */}
-          <NextRecommendedBanner questions={questionSummaries} locale={locale} />
+          <NextRecommendedBanner questions={allQuestions} locale={locale} />
 
           {/* Filters and Results */}
           <section className="space-y-6">

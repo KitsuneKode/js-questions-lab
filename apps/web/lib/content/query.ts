@@ -1,7 +1,9 @@
 import type { QuestionDiscoveryItem, QuestionRecord, QuestionSummary } from '@/lib/content/types';
+import { getReviewQueue } from '@/lib/progress/analytics';
 import type { ProgressState } from '@/lib/progress/storage';
+import type { NavigationQuestion } from './navigation-index';
 
-export type ListingStatus = 'all' | 'answered' | 'unanswered' | 'bookmarked';
+export type ListingStatus = 'all' | 'answered' | 'unanswered' | 'bookmarked' | 'review';
 type SearchParamValue = string | string[] | undefined;
 type SearchParamRecord = Record<string, SearchParamValue>;
 interface SearchParamsLike {
@@ -26,7 +28,7 @@ export interface QuestionScope {
   page: number;
 }
 
-type SearchableQuestion = QuestionSummary &
+type SearchableQuestion = NavigationQuestion &
   Partial<Pick<QuestionDiscoveryItem, 'searchText'>> &
   Partial<Pick<QuestionRecord, 'promptMarkdown' | 'explanationMarkdown'>>;
 
@@ -88,7 +90,12 @@ function arrayValues(params: SearchParamInput, key: string, legacyKey?: string):
 }
 
 function normalizeStatus(value: string): ListingStatus {
-  if (value === 'answered' || value === 'unanswered' || value === 'bookmarked') {
+  if (
+    value === 'answered' ||
+    value === 'unanswered' ||
+    value === 'bookmarked' ||
+    value === 'review'
+  ) {
     return value;
   }
 
@@ -192,7 +199,7 @@ export function applyStatusFilter<T extends Pick<QuestionSummary, 'id'>>(
   status: ListingStatus,
   progressQuestions: ProgressState['questions'],
 ): T[] {
-  if (status === 'all') {
+  if (status === 'all' || status === 'review') {
     return questions;
   }
 
@@ -207,6 +214,13 @@ export function applyStatusFilter<T extends Pick<QuestionSummary, 'id'>>(
 
     return true;
   });
+}
+
+export function applyReviewFilter<T extends { id: number }>(
+  questions: T[],
+  progress: ProgressState,
+): T[] {
+  return getReviewQueue(progress, questions, Number.POSITIVE_INFINITY);
 }
 
 export function paginate<T>(items: T[], page: number, pageSize: number) {

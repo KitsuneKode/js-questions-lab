@@ -1,11 +1,12 @@
 import { IconArrowRight as ArrowRight, IconSparkles as Sparkles } from '@tabler/icons-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Container } from '@/components/container';
+import { QuestionCode } from '@/components/ide/question-code';
 import { QuestionIDEDynamic as QuestionIDEClient } from '@/components/ide/question-ide-dynamic';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { QuestionCard } from '@/components/question-card';
 import { RelatedTopics } from '@/components/related-topics';
 import { BreadcrumbJsonLd } from '@/components/seo/breadcrumb-json-ld';
@@ -13,10 +14,10 @@ import { QuestionJsonLd } from '@/components/seo/question-json-ld';
 import {
   getManifest,
   getQuestionById,
-  getQuestionDiscoveryIndex,
   getQuestions,
   getRelatedQuestions,
 } from '@/lib/content/loaders';
+import { toNavigationRow } from '@/lib/content/navigation-index';
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/i18n/config';
 import {
   getAlternateLanguages,
@@ -66,6 +67,9 @@ export async function generateMetadata({ params }: QuestionDetailPageProps): Pro
     alternates: {
       canonical: canonicalUrl,
       languages: alternateLanguages,
+      types: {
+        'text/markdown': `${canonicalUrl}.md`,
+      },
     },
     openGraph: {
       title: question.title,
@@ -113,14 +117,14 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
     notFound();
   }
 
-  const questionIndex = getQuestionDiscoveryIndex(locale);
+  const questionIndex = getQuestions(locale).map(toNavigationRow);
   const related = getRelatedQuestions(locale, question, 3);
 
   const questionPath = `questions/${id}`;
   const canonicalUrl = getCanonicalUrl(locale, questionPath);
 
   return (
-    <main className="min-h-screen bg-void overflow-x-hidden pt-24 flex flex-col">
+    <main className="min-h-screen bg-void overflow-x-hidden pt-2 flex flex-col">
       <QuestionJsonLd question={question} locale={locale} />
       <BreadcrumbJsonLd
         items={[
@@ -146,13 +150,14 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
         </div>
       )}
 
-      {/* IDE — fixed height to fill viewport approximately, with internal scrolling */}
-      <div className="h-[calc(100vh-5rem)] min-h-[600px] flex flex-col overflow-hidden shrink-0">
+      {/* IDE fills the viewport; global chrome auto-hides on this route (nested panel scroll) */}
+      <div className="h-[100dvh] min-h-[560px] flex flex-col overflow-hidden shrink-0">
         <QuestionIDEClient
           key={question.id}
           question={question}
           locale={locale}
           questionIndex={questionIndex}
+          source={question.codeBlocks.length ? <QuestionCode question={question} /> : null}
           breadcrumbs={
             <Breadcrumbs
               items={[
@@ -179,13 +184,13 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
                   </div>
                   <h2 className="font-display text-2xl text-foreground">{t('relatedConcepts')}</h2>
                 </div>
-                <Link
+                <IntentPrefetchLink
                   href={`/${locale}/questions?tag=${question.tags[0]}`}
                   className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-secondary transition-colors hover:text-primary"
                 >
                   {t('viewAll')}
                   <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                </IntentPrefetchLink>
               </div>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {related.map((item) => (

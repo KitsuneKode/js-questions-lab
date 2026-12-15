@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { Button } from '@/components/ui/button';
 import { withLocale } from '@/lib/locale-paths';
 import { siteConfig } from '@/lib/site-config';
@@ -118,7 +119,7 @@ export function LandingHero({ total, runnable, tagCount, locale }: LandingHeroPr
             transition={{ duration: 0.6, delay: 0.5, type: 'spring', bounce: 0.1 }}
             className="flex flex-wrap items-center gap-4 pt-4"
           >
-            <Link href={withLocale(locale, '/questions')}>
+            <IntentPrefetchLink href={withLocale(locale, '/questions')}>
               <Button
                 size="lg"
                 className="relative h-12 gap-2 rounded-md bg-primary px-8 font-medium text-primary-foreground transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] active:scale-[0.97]"
@@ -126,7 +127,7 @@ export function LandingHero({ total, runnable, tagCount, locale }: LandingHeroPr
                 {t('cta')}
                 <IconArrowRight className="h-4 w-4" />
               </Button>
-            </Link>
+            </IntentPrefetchLink>
             <Link href={siteConfig.repoUrl} target="_blank" rel="noreferrer">
               <Button
                 variant="ghost"
