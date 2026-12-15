@@ -1,5 +1,5 @@
 import { IconChevronRight as ChevronRight } from '@tabler/icons-react';
-import Link from 'next/link';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { cn } from '@/lib/utils';
 
 interface BreadcrumbItem {
@@ -27,9 +27,12 @@ export function Breadcrumbs({ items, className }: BreadcrumbsProps) {
                 {item.label}
               </span>
             ) : (
-              <Link href={item.href} className="hover:text-foreground transition-colors">
+              <IntentPrefetchLink
+                href={item.href}
+                className="hover:text-foreground transition-colors"
+              >
                 {item.label}
-              </Link>
+              </IntentPrefetchLink>
             )}
           </li>
         ))}

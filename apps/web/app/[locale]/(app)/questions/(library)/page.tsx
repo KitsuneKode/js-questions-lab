@@ -5,7 +5,7 @@ import { Container } from '@/components/container';
 import { NextRecommendedBanner } from '@/components/next-recommended-banner';
 import { QuestionsClientWrapper } from '@/components/questions-client-wrapper';
 import { QuestionsLibrarySectionSkeleton } from '@/components/questions-library-section-skeleton';
-import { getManifest, getQuestionDiscoveryIndex } from '@/lib/content/loaders';
+import { getManifest, getQuestionPreviews } from '@/lib/content/loaders';
 import type { LocaleCode } from '@/lib/i18n/config';
 import { getAlternateLanguages, getCanonicalUrl } from '@/lib/seo/config';
 import { siteConfig } from '@/lib/site-config';
@@ -52,7 +52,7 @@ export default async function QuestionsPage({
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'questions' });
 
-  const allQuestions = getQuestionDiscoveryIndex(locale);
+  const allQuestions = getQuestionPreviews(locale);
   const manifest = getManifest(locale);
 
   return (

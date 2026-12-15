@@ -1,7 +1,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET, generateStaticParams } from '@/app/api/question-search/[locale]/route';
-import { getQuestionDiscoveryIndex, getQuestionSummaries } from '@/lib/content/loaders';
+import {
+  getQuestionDiscoveryIndex,
+  getQuestionPreviews,
+  getQuestionSummaries,
+  getQuestions,
+  getRelatedQuestions,
+} from '@/lib/content/loaders';
 import { applyServerFilters } from '@/lib/content/query';
 import { useQuestionSearch } from '@/lib/content/use-question-search';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/config';
@@ -25,6 +31,16 @@ describe('question detail search', () => {
       const texts = await response.json();
       const original = getQuestionDiscoveryIndex(locale);
       const summaries = getQuestionSummaries(locale);
+      const related = getRelatedQuestions(locale, getQuestions(locale)[0]);
+      expect(related).toHaveLength(3);
+      for (const item of related) {
+        expect(item).toEqual(getQuestionPreviews(locale).find((q) => q.id === item.id));
+        expect(item).not.toHaveProperty('explanationMarkdown');
+        expect(item.previewCode.split('\n').length).toBeLessThanOrEqual(3);
+      }
+      expect(getQuestionPreviews(locale)).toEqual(
+        original.map(({ searchText: _, ...item }) => item),
+      );
       expect(JSON.stringify(summaries).length).toBeLessThan(JSON.stringify(original).length / 3);
       expect(texts).toEqual(Object.fromEntries(original.map((q) => [q.id, q.searchText])));
       const index = summaries.map((s) => ({ ...s, searchText: texts[s.id] }));

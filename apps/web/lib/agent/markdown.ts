@@ -1,9 +1,4 @@
-import {
-  getManifest,
-  getQuestionById,
-  getQuestionDiscoveryIndex,
-  getQuestions,
-} from '@/lib/content/loaders';
+import { getManifest, getQuestionById, getQuestions } from '@/lib/content/loaders';
 import type { QuestionRecord } from '@/lib/content/types';
 import { DEFAULT_LOCALE, type LocaleCode } from '@/lib/i18n/config';
 import { getBaseUrl, getCanonicalUrl } from '@/lib/seo/config';
@@ -66,7 +61,7 @@ export function buildHomeMarkdown(locale: LocaleCode): string {
   const messages = messagesFor(locale);
   const manifest = getManifest(locale);
   const questions = getQuestions(locale);
-  const featured = getQuestionDiscoveryIndex(locale).slice(0, 6);
+  const featured = questions.slice(0, 6);
   const baseUrl = getBaseUrl();
   const canonicalUrl = getCanonicalUrl(locale);
 

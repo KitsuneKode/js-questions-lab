@@ -1,19 +1,14 @@
 import { IconArrowRight } from '@tabler/icons-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-
 import { Container } from '@/components/container';
 import { ContinueLearningShelf } from '@/components/continue-learning-shelf';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { ReactBentoSection } from '@/components/landing/react-bento-section';
 import { LandingHero } from '@/components/landing-hero';
 import { LandingSections } from '@/components/landing-sections';
 import { QuestionCard } from '@/components/question-card';
-import {
-  getManifest,
-  getQuestionDiscoveryIndex,
-  getQuestionSummaries,
-} from '@/lib/content/loaders';
+import { getManifest, getQuestionPreviews, getQuestionSummaries } from '@/lib/content/loaders';
 import type { LocaleCode } from '@/lib/i18n/config';
 import { getAlternateLanguages, getCanonicalUrl } from '@/lib/seo/config';
 import { siteConfig } from '@/lib/site-config';
@@ -59,7 +54,7 @@ export default async function HomePage({ params }: HomePageProps) {
   const manifest = getManifest(locale);
   const questions = getQuestionSummaries(locale);
   const questionRefs = questions.map(({ id, title }) => ({ id, title }));
-  const featured = getQuestionDiscoveryIndex(locale).slice(0, 6);
+  const featured = getQuestionPreviews(locale).slice(0, 6);
 
   const tagCounts = Object.entries(
     questions
@@ -149,13 +144,13 @@ export default async function HomePage({ params }: HomePageProps) {
               </h2>
               <p className="mt-2 text-lg text-muted-foreground">{t('featuredSubline')}</p>
             </div>
-            <Link
+            <IntentPrefetchLink
               href={`/${locale}/questions`}
               className="group inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
             >
               {t('viewAll', { count: questions.length })}
               <IconArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            </IntentPrefetchLink>
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

@@ -2,14 +2,13 @@
 
 import { IconCheck, IconMenu2, IconTerminal2, IconWorld, IconX } from '@tabler/icons-react';
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useEffect, useRef, useState } from 'react';
-
 import { AuthControls } from '@/components/auth-controls';
 import { BrandMark } from '@/components/brand-mark';
 import { ReviewBadge } from '@/components/dashboard/review-badge';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { useKeyboardShortcuts } from '@/components/keyboard-shortcuts-modal';
 import { useScratchpad } from '@/components/scratchpad/scratchpad-context';
 import { Button } from '@/components/ui/button';
@@ -110,18 +109,18 @@ export function SiteHeader() {
           className="pointer-events-auto mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full border border-border/50 px-4 shadow-sm sm:px-5"
           style={{ backdropFilter: 'blur(16px)', background: 'rgba(9, 9, 11, 0.8)' }}
         >
-          <Link
+          <IntentPrefetchLink
             href={withLocale(locale, '/')}
             className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <BrandMark compact />
-          </Link>
+          </IntentPrefetchLink>
 
           <nav className="hidden items-center gap-7 md:flex">
             {navLinks.map((link) => {
               const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
               return (
-                <Link
+                <IntentPrefetchLink
                   key={link.href}
                   href={link.href}
                   className={cn(
@@ -139,7 +138,7 @@ export function SiteHeader() {
                       transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
                     />
                   ) : null}
-                </Link>
+                </IntentPrefetchLink>
               );
             })}
           </nav>
@@ -216,13 +215,13 @@ export function SiteHeader() {
             className="fixed inset-0 z-[60] flex flex-col bg-background/95 px-6 py-8 backdrop-blur-xl"
           >
             <div className="mb-12 flex items-center justify-between">
-              <Link
+              <IntentPrefetchLink
                 href={withLocale(locale, '/')}
                 className="outline-none"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 <BrandMark />
-              </Link>
+              </IntentPrefetchLink>
               <Button
                 variant="ghost"
                 className="text-muted-foreground transition-colors hover:text-foreground"
@@ -237,7 +236,7 @@ export function SiteHeader() {
               {navLinks.map((link) => {
                 const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
                 return (
-                  <Link
+                  <IntentPrefetchLink
                     key={link.href}
                     href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
@@ -247,7 +246,7 @@ export function SiteHeader() {
                     )}
                   >
                     {link.label}
-                  </Link>
+                  </IntentPrefetchLink>
                 );
               })}
               <Button

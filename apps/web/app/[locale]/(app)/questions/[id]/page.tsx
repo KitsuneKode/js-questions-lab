@@ -1,12 +1,12 @@
 import { IconArrowRight as ArrowRight, IconSparkles as Sparkles } from '@tabler/icons-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Container } from '@/components/container';
 import { QuestionCode } from '@/components/ide/question-code';
 import { QuestionIDEDynamic as QuestionIDEClient } from '@/components/ide/question-ide-dynamic';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 import { QuestionCard } from '@/components/question-card';
 import { RelatedTopics } from '@/components/related-topics';
 import { BreadcrumbJsonLd } from '@/components/seo/breadcrumb-json-ld';
@@ -184,13 +184,13 @@ export default async function QuestionDetailPage({ params }: QuestionDetailPageP
                   </div>
                   <h2 className="font-display text-2xl text-foreground">{t('relatedConcepts')}</h2>
                 </div>
-                <Link
+                <IntentPrefetchLink
                   href={`/${locale}/questions?tag=${question.tags[0]}`}
                   className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-secondary transition-colors hover:text-primary"
                 >
                   {t('viewAll')}
                   <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                </IntentPrefetchLink>
               </div>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {related.map((item) => (

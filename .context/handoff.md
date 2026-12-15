@@ -32,9 +32,12 @@ the promotion workflow. The last checked release was v0.1.7. This work is local.
 - Keep navigation summaries in the page. Load search text per locale on quick search
   or a text filter, with retry and deduplication. Wait for matches before navigating
   a filtered set. Removed unconditional neighbor prefetch and blanket content tracing.
-  The library shares one discovery array between results and recommendations.
+  Library and related cards get summaries with three-line previews. Navigation
+  prefetch starts on sustained hover or focus. Only Latin fonts are preloaded.
+  Other subsets load when needed.
 - Static HTML now includes the highlighted question source. The interactive view
-  reuses it and leaves Monaco to editing and debugging. The library and marketing
+  and debugger reuse it. Load the Markdown renderer, replay and debugger panels
+  when displayed. Only the editable scratchpad needs Monaco. The library and marketing
   loading screens are scoped to their route groups so they cannot hide the
   question when scripts are delayed or disabled. The URL paths are unchanged.
 
@@ -100,18 +103,39 @@ proxy, runner, SEO and backend work.
 
 ## Verification on 2026-12-15
 
-- `bun run typecheck`, `bun run lint`, `bun run test` (255 tests),
+- `bun run typecheck`, `bun run lint`, `bun run test` (257 tests),
   `node scripts/parse-readme.test.mjs` and a guest production build passed.
   The root package has no `test:scripts` alias on this branch.
-- 17 Playwright checks passed against that local build in Chromium. Three tests
-  covering first clicks, library navigation and blocked editor CDN access each
-  passed three more times. The scratchpad still depends on the editor CDN.
+- 20 Playwright checks passed against that local build in Chromium, including search
+  retries and replay with the editor CDN blocked. Question 30 displayed its code
+  without horizontal page overflow at 390px in all six locales.
   The simulated Vercel production build rejected placeholder credentials as intended.
   Real authenticated staging remains untested.
 - Questions 30, 82 and 102 have output and event-order checks with tracing on and off.
   Across all 930 generated detail pages, 906 displayed the expected source and
-  24 text-only questions omitted the code panel. The local guest build produced
-  143,925 bytes of uncompressed English Question 1 HTML. Production served 292,044
-  bytes. This comparison cannot establish a change in billed ISR reads or latency.
-  The linked production team had Observability Plus disabled at the time of
-  this check. Route-level read and write counts were unavailable.
+  24 text-only questions omitted the code panel. All 930 had at most three
+  related previews and no full search index.
+
+## Scanner-only performance check
+
+The scanner checked 195 files and 22 routes. It flagged four dynamic routes
+(dashboard, leaderboard and auth) and three Markdown handlers. Those handlers
+already generate static responses and send cache headers through a shared helper.
+Kept all seven cache policies unchanged. The CLI returned no billing breakdown
+and route-level reads and writes were unavailable. No plan changes were made.
+
+Compared local guest builds against `33fe613` using a fresh Chromium context at
+1280 × 800 for each English page. Summed encoded response body bytes for the
+document and resources 1.5 seconds after network idle, before interaction.
+Two runs of the updated build returned the same totals.
+
+| Page | Before (bytes) | After (bytes) | Automatic route requests before → after |
+| --- | ---: | ---: | ---: |
+| Home | 864,230 | 595,970 | 26 → 0 |
+| Question library | 889,364 | 609,208 | 26 → 0 |
+| Question 1 | 1,059,188 | 630,363 | 28 → 0 |
+
+Uncompressed library HTML fell from 325,677 to 243,230 bytes. English Question 1
+HTML fell from 143,925 to 137,936 bytes. Some transfers move to first use.
+These results cannot establish production latency, full-session traffic or
+billed ISR savings.

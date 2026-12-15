@@ -15,10 +15,10 @@ import {
   IconBolt as Zap,
 } from '@tabler/icons-react';
 import { AnimatePresence, motion } from 'motion/react';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Streamdown } from 'streamdown';
 import { DomEventSimulator } from '@/components/ide/dom-event-simulator';
 import { KeyboardHintBar } from '@/components/ide/keyboard-hint-bar';
 import { ResourcesPanel } from '@/components/ide/resources-panel';
@@ -56,8 +56,6 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable-panel';
-import { TimelineChart } from '@/components/visualization/timeline-chart';
-import { VisualDebugger } from '@/components/visualization/visual-debugger';
 import {
   applyServerFilters,
   applyStatusFilter,
@@ -74,6 +72,23 @@ import { runJavaScript } from '@/lib/run/sandbox';
 import type { TerminalLogEntry } from '@/lib/run/terminal';
 import { getPrimaryErrorMessage, toTerminalLogEntries } from '@/lib/run/terminal';
 import type { EnhancedTimelineEvent, TimelineEvent } from '@/lib/run/types';
+
+function PanelLoading() {
+  const t = useTranslations('common');
+  return <span role="status">{t('loading')}</span>;
+}
+
+const Streamdown = dynamic(() => import('streamdown').then((mod) => mod.Streamdown), {
+  loading: PanelLoading,
+});
+const TimelineChart = dynamic(
+  () => import('@/components/visualization/timeline-chart').then((mod) => mod.TimelineChart),
+  { loading: PanelLoading },
+);
+const VisualDebugger = dynamic(
+  () => import('@/components/visualization/visual-debugger').then((mod) => mod.VisualDebugger),
+  { loading: PanelLoading },
+);
 
 type QuestionRuntimeKind = 'javascript' | 'dom-click-propagation' | 'static';
 
@@ -870,6 +885,7 @@ export function QuestionIDEClient({
                         </Button>
                       </div>
                       <VisualDebugger
+                        source={source}
                         code={javascriptCodeBlock?.code ?? ''}
                         enhancedTimeline={enhancedTimeline}
                         logs={logs.map((l) => `[${l.type}] ${l.content}`)}

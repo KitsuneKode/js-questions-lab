@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { IntentPrefetchLink } from '@/components/intent-prefetch-link';
 
 interface RelatedTopicsProps {
   tags: string[];
@@ -11,13 +11,13 @@ export function RelatedTopics({ tags, locale }: RelatedTopicsProps) {
   return (
     <div className="flex flex-wrap gap-2">
       {tags.map((tag) => (
-        <Link
+        <IntentPrefetchLink
           key={tag}
           href={`/${locale}/questions?tag=${tag}`}
           className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-secondary/60 text-secondary-foreground hover:bg-secondary transition-colors"
         >
           #{tag}
-        </Link>
+        </IntentPrefetchLink>
       ))}
     </div>
   );

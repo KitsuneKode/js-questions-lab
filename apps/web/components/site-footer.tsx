@@ -45,6 +45,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
           {/* Brand + tagline */}
           <div className="flex flex-col justify-between">
             <Link
+              prefetch={false}
               href={withLocale(locale, '/')}
               className="inline-flex w-fit rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
@@ -55,6 +56,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
               <p className="max-w-md text-sm leading-6 text-muted-foreground">
                 {tFooter('builtBy')}{' '}
                 <Link
+                  prefetch={false}
                   href={siteConfig.creator.xUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -65,6 +67,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
                 {'. '}
                 {tFooter('originalBy')}{' '}
                 <Link
+                  prefetch={false}
                   href={siteConfig.source.creatorUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -106,6 +109,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
               {footerLinks.product.map((link) => (
                 <li key={link.href}>
                   <Link
+                    prefetch={false}
                     href={link.href}
                     className="text-[13px] text-tertiary transition-colors hover:text-primary"
                   >
@@ -125,6 +129,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
               {footerLinks.resources.map((link) => (
                 <li key={link.href}>
                   <Link
+                    prefetch={false}
                     href={link.href}
                     target={link.external ? '_blank' : undefined}
                     rel={link.external ? 'noopener noreferrer' : undefined}
@@ -143,6 +148,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
           <p className="max-w-3xl text-xs leading-6 text-tertiary">
             {tFooter('contentNote')}{' '}
             <Link
+              prefetch={false}
               href={withLocale(locale, siteLinks.credits)}
               className="font-medium text-muted-foreground transition-colors hover:text-primary"
             >
@@ -151,6 +157,7 @@ export function SiteFooter({ appVersion }: { appVersion?: string }) {
           </p>
           {appVersion ? (
             <Link
+              prefetch={false}
               href={withLocale(locale, siteLinks.releaseNotes)}
               className="text-xs font-mono text-tertiary transition-colors hover:text-primary shrink-0"
             >

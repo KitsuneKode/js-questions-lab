@@ -2,8 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({
+  useLocale: () => 'fr',
   useTranslations: () => (key: string) => key,
 }));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch: vi.fn() }) }));
 
 vi.mock('@/components/auth-provider', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -43,6 +46,7 @@ describe('site shells', () => {
       </LiteSiteShell>,
     );
 
+    expect(screen.getByRole('link', { name: 'contact' })).toHaveAttribute('href', '/fr/contact');
     expect(screen.getByTestId('site-header')).toBeInTheDocument();
     expect(screen.getByTestId('page-content')).toBeInTheDocument();
     expect(screen.queryByTestId('notification-manager')).not.toBeInTheDocument();
